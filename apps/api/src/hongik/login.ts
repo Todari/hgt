@@ -175,7 +175,8 @@ export async function authenticateHongik(id: string, pw: string): Promise<Hongik
   if (!studentId || !name) {
     throw new HongikAuthError("PROFILE_UNAVAILABLE", "프로필 파싱에 실패했습니다.");
   }
-  // Some portal layouts show an explicit value. Prefer it over the legacy row heuristic.
+  // The record has no gender field (checked live 2026-12-22, male account): only
+  // men have a 군복무여부 row. An explicit value wins if the portal ever adds one.
   const gender = /^([남여])(?:자|성)?$/.exec(valueAfter("성별") ?? "")?.[1];
   const male = gender ? gender === "남" : cells.some((cell) => norm(cell).includes("군복무"));
   return {

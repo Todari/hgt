@@ -143,9 +143,12 @@ authRoutes.post("/auth/hongik", async (c) => {
     return fail(c, "계정 정보를 확인해주세요.", 403);
   }
   if (existing) {
+    // Gender is inferred from the portal, so keep the stored value: an operator
+    // may have corrected it.
+    const { gender: _inferred, ...refreshed } = values;
     // Push previews must stop on devices whose session has just expired.
     await db.transaction(async (tx) => {
-      await tx.update(users).set({ ...values, updatedAt: new Date() }).where(eq(users.id, existing.id));
+      await tx.update(users).set({ ...refreshed, updatedAt: new Date() }).where(eq(users.id, existing.id));
       await tx.delete(deviceTokens).where(eq(deviceTokens.userId, existing.id));
     });
     // Session rotated — sockets opened with the old token must not live on.

@@ -247,6 +247,8 @@ curl http://localhost:8090/admin/reports -H "X-Admin-Token: $ADMIN_TOKEN"
 curl -X POST http://localhost:8090/admin/reports/$REPORT_ID/resolve -H "X-Admin-Token: $ADMIN_TOKEN"
 # lift a restriction
 curl -X DELETE http://localhost:8090/admin/bans/$STUDENT_ID -H "X-Admin-Token: $ADMIN_TOKEN"
+# correct a member's gender (true = 남) after they contact support; kept on re-login
+docker exec -i hgt-postgres psql -U hgt -d hgt -v sid="$STUDENT_ID" <<< "update users set gender = true where student_id = :'sid'"
 # redeploy after code changes (re-rsync from local, then:)
 cd ~/hgt-client && pnpm install --filter "api..." && pnpm --filter api db:migrate && sudo systemctl restart hgt-api
 sudo systemctl status hgt-api && journalctl -u hgt-api -n 50

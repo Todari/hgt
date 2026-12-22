@@ -1,5 +1,6 @@
 "use client";
 
+import { SUPPORT_EMAIL } from "@hgt-client/ui/brand";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -539,6 +540,31 @@ export default function OnboardingPage() {
         className={css({ display: "flex", flexDirection: "column", gap: "4" })}
       >
         <OfflineBanner />
+
+        {step === 0 && (
+          <p
+            className={css({
+              color: "ink.700",
+              fontSize: "sm",
+              lineHeight: "1.6",
+              wordBreak: "keep-all",
+            })}
+          >
+            학교 정보로 분류한 성별은 <strong>{gender ? "남성" : "여성"}</strong>
+            이에요. 이 정보로 상대를 찾으니, 사실과 다르면{" "}
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className={css({
+                color: "primary.700",
+                fontWeight: "bold",
+                textDecoration: "underline",
+              })}
+            >
+              {SUPPORT_EMAIL}
+            </a>
+            로 먼저 알려주세요.
+          </p>
+        )}
 
         {step === 0 && (
           <StepTerms

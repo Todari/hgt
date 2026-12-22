@@ -119,7 +119,9 @@ async function main() {
     assert.equal(reverified.status, 200);
     assert.equal(await deviceCount(), 0);
     const refreshed = loginResponse.parse(await reverified.json());
-    assert.equal(refreshed.data.user.gender, true);
+    // Signing in again must not undo an operator's gender correction.
+    assert.equal(refreshed.data.user.gender, false);
+    assert.equal((await authenticateHongik(id, "fixture")).gender, "남");
     genderRow = "<td>군복무여부</td><td>미필</td>";
     assert.equal((await authenticateHongik(id, "fixture")).gender, "남");
     genderRow = "";
