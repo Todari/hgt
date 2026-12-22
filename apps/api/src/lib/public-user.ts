@@ -6,7 +6,8 @@ import type { DbUser } from "../types";
  * client (session token and internal timestamps).
  */
 export const toPublicUser = ({
-  session: _session, lastActiveAt: _lastActiveAt, ageVerifiedAt: _ageVerifiedAt, ...rest
+  session: _session, lastActiveAt: _lastActiveAt, ageVerifiedAt: _ageVerifiedAt,
+  privacyAgreedAt: _privacyAgreedAt, ...rest
 }: DbUser) => rest;
 
 /**

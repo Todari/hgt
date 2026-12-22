@@ -60,10 +60,12 @@ export type Army = z.infer<typeof armySchema>;
 /**
  * Hongik-portal credentials. `id` = 학번, `pw` = 포털 비밀번호. The password is
  * proxied to the portal once for verification and is never stored.
+ * Nothing is collected from the portal without consent (개인정보 수집·이용).
  */
 export const hongikLoginSchema = z.object({
   id: z.string().min(1),
   pw: z.string().min(1),
+  agreedToPrivacy: z.literal(true, "개인정보 수집·이용에 동의해주세요."),
 });
 export type HongikLoginInput = z.infer<typeof hongikLoginSchema>;
 

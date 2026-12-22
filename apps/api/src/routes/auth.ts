@@ -50,7 +50,7 @@ export const authRoutes = new Hono<AppEnv>();
 /**
  * POST /auth/hongik — verify a Hongik student via the portal, then sign in.
  *
- * Body: { id (학번), pw (포털 비밀번호) }. The password is proxied to the portal
+ * Body: { id (학번), pw (포털 비밀번호), agreedToPrivacy: true }. The password is proxied to the portal
  * for verification and never stored or logged. On success we upsert the user
  * from the *verified* portal profile and issue a session.
  */
@@ -130,9 +130,10 @@ authRoutes.post("/auth/hongik", async (c) => {
     academicStatus: profile.academicStatus,
     session,
   };
+  const now = new Date();
 
   const [existing] = await db
-    .select({ id: users.id, name: users.name, major: users.major })
+    .select({ id: users.id, name: users.name, major: users.major, privacyAgreedAt: users.privacyAgreedAt })
     .from(users)
     .where(eq(users.studentId, profile.studentId))
     .limit(1);
@@ -148,13 +149,16 @@ authRoutes.post("/auth/hongik", async (c) => {
     const { gender: _inferred, ...refreshed } = values;
     // Push previews must stop on devices whose session has just expired.
     await db.transaction(async (tx) => {
-      await tx.update(users).set({ ...refreshed, updatedAt: new Date() }).where(eq(users.id, existing.id));
+      await tx.update(users)
+        // Keep the first consent time.
+        .set({ ...refreshed, privacyAgreedAt: existing.privacyAgreedAt ?? now, updatedAt: now })
+        .where(eq(users.id, existing.id));
       await tx.delete(deviceTokens).where(eq(deviceTokens.userId, existing.id));
     });
     // Session rotated — sockets opened with the old token must not live on.
     closeUser(existing.id);
   } else {
-    await db.insert(users).values(values);
+    await db.insert(users).values({ ...values, privacyAgreedAt: now });
   }
 
   const [row] = await db.select().from(users).where(eq(users.studentId, profile.studentId)).limit(1);

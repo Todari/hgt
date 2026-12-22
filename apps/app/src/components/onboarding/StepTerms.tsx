@@ -48,7 +48,7 @@ function CheckBox({ checked }: { checked: boolean }) {
   );
 }
 
-function ConsentRow({
+export function ConsentRow({
   checked,
   onToggle,
   title,
