@@ -129,11 +129,18 @@ sudo certbot --nginx -d api.hgt.todari.dev --redirect
 curl -fsS https://api.hgt.todari.dev/health
 ```
 
+Keep Certbot's existing TLS and redirect directives when merging vhost changes.
+The template defines a log format in the HTTP context that omits query strings,
+referrers and legacy device tokens. It assumes Nginx is the public edge and
+forwards the observed IP. Run `sudo nginx -t` before reloading Nginx. The API
+release script does not update the installed vhost or the server crontab.
+
 The native app has been rebuilt using §2. Public SG port 8090 is closed; keep
 80/443 open for Nginx and certificate renewal.
 
 ## 5. Production hardening (before real users)
-- **Push:** native Firebase config/bridge is versioned. Set
+- **Push:** the native bridge is versioned. Download the ignored client
+  configuration files from Firebase for a fresh checkout. Set
   `FIREBASE_SERVICE_ACCOUNT`, enable the Apple App ID's Push capability, refresh
   its provisioning profile, and upload the APNs key to Firebase — full runbook:
   `apps/app/CAPACITOR.md`.
@@ -141,33 +148,49 @@ The native app has been rebuilt using §2. Public SG port 8090 is closed; keep
 - SG must never expose 5455.
 - 나머지 출시 전 항목: [docs/launch-checklist.md](docs/launch-checklist.md).
 
+Migrations `0004_verify_member_age.sql` and `0005_report_retention.sql` each add a
+nullable timestamp. Apply them before
+the new API starts. Do not backfill from the old year-only ages. Existing accounts
+must sign in again to enter matching and chat. After deploying the API, confirm the
+school record contains a full birth date with an authorized test account. Refresh
+the isolated reviewer fixture for the submission week (`apps/api/scripts/demo-seed.ts`).
+
 ## 6. 백업
 
-`deploy/backup-db.sh`가 도커 Postgres를 `pg_dump | gzip`으로 `/var/backups/hgt/`에
-덤프하고 **14일 지난 덤프를 자동 삭제**한다. EC2에서:
+`deploy/backup-db.sh`는 Docker의 Postgres 덤프를 임시 파일에 쓰고 gzip 무결성과 크기를
+확인한 뒤 로컬 백업을 확정한다. 로컬 보존 기간은 `RETENTION_DAYS`로 정하며 기본값은
+14일이다. `BACKUP_S3_BUCKET`이 비어 있으면 로컬 백업만 실행한다.
+
+오프사이트 복사를 켜려면 비공개 버킷과 보존 기간을 정하고, EC2 역할에 해당 버킷의
+`hgt-backups/` 경로에 필요한 쓰기 권한만 부여한다. cron 사용자가 Docker와 AWS CLI를
+실행할 수 있는지 확인한다. 버킷 이름은 `s3://`와 경로 없이 지정한다. 업로드에는
+`--sse AES256`을 쓰고, 업로드가 실패하면 이전 로컬 사본을 지우지 않고 오류로 종료한다.
+S3에서의 만료는 별도의 수명 주기 규칙으로 관리한다. 배포만으로 복사가 켜지지 않는다.
 
 ```bash
-# 1회 준비: 백업 디렉터리 (cron 실행 유저가 쓸 수 있게)
-sudo mkdir -p /var/backups/hgt && sudo chown ubuntu:ubuntu /var/backups/hgt
-
-# crontab -e (ubuntu 유저, docker 그룹 필요) — 매일 04:30 KST
-# 서버 TZ가 UTC이므로 19:30 UTC = 04:30 KST. 서버 TZ를 바꿨다면 시간도 함께 조정.
+sudo install -d -m 700 -o ubuntu -g ubuntu /var/backups/hgt
+# Existing crontab on a UTC host, every day at 04:30 KST.
+# After provisioning the bucket, enable the next line with its actual name.
+# BACKUP_S3_BUCKET=approved-private-bucket
 30 19 * * * /home/ubuntu/hgt-client/deploy/backup-db.sh >> /var/backups/hgt/backup.log 2>&1
 ```
 
-복구 (빈 `hgt` DB 기준 — 데이터가 남아 있으면 먼저 DROP/CREATE):
+복구 훈련은 내려받은 사본과 격리된 Postgres에서 진행한다. `hgt-restore`는 별도로 준비한
+검증용 컨테이너다. 압축 파일을 확인하고 빈 DB에 복원한 뒤 테이블·행 수와 주요 기능을
+대조한다. 운영 DB는 그대로 둔다. S3 업로드와 다운로드, 별도 호스트 복원까지 확인한 뒤
+[출시 체크리스트](docs/launch-checklist.md)를 갱신한다.
 
 ```bash
-# (전체 복구 시) 기존 DB 비우기 — 접속 끊긴 상태에서:
-docker exec hgt-postgres psql -U hgt -d postgres -c 'DROP DATABASE hgt' -c 'CREATE DATABASE hgt OWNER hgt'
-# 덤프 주입:
-gunzip -c /var/backups/hgt/hgt-YYYYMMDD-HHMMSS.sql.gz | docker exec -i hgt-postgres psql -U hgt -d hgt
+set -euo pipefail
+file=/var/backups/hgt/hgt-YYYYMMDD-HHMMSS.sql.gz
+gzip -t "$file"
+docker exec hgt-restore createdb -U hgt hgt_restore
+gzip -dc "$file" | docker exec -i hgt-restore psql -X -v ON_ERROR_STOP=1 -U hgt -d hgt_restore
+docker exec hgt-restore psql -X -U hgt -d hgt_restore -c 'SELECT count(*) FROM users'
 ```
 
-> ⚠️ **오프사이트 복사 필요**: 지금은 백업이 같은 EC2 디스크에만 쌓인다.
-> 인스턴스/볼륨 장애 = 백업까지 소실. **실사용자를 받기 전에** S3 (`aws s3 sync
-> /var/backups/hgt s3://<bucket>/hgt-backups/`) 또는 rclone으로 복사하는 단계를
-> cron 끝에 추가할 것.
+로컬에서는 `bash deploy/test-backup-db.sh`로 성공과 실패 시 파일 보존 동작을 검사한다.
+이 테스트의 S3 명령은 모의 실행된다.
 
 ## 7. DB 비밀번호 (운영 필수)
 
@@ -196,30 +219,34 @@ echo "POSTGRES_PASSWORD=$NEW_PW" >> ~/hgt-client/.env
 
 ## 8. 모니터링
 
-- **업타임 체크 — `GET /health`** (DB ping 포함, 실패 시 503):
-  [UptimeRobot](https://uptimerobot.com) 무료 플랜에 `http://<EC2>:8090/health`
-  (TLS 후 `https://api.<도메인>/health`) 키워드 모니터(`"ok":true`, 5분 간격)를 거는
-  게 제일 간단. 외부 서비스가 싫으면 다른 머신에서 curl cron + 메일:
-
-  ```bash
-  # crontab — 5분마다 헬스 체크, 실패 시 메일 (mailutils 등 MTA 필요)
-  */5 * * * * curl -fsS -m 10 http://<EC2>:8090/health | grep -q '"ok":true' || echo "HGT API down $(date)" | mail -s "[HGT] health FAIL" rhymint@gmail.com
-  ```
+- **업타임 체크** — 외부에서 `https://api.hgt.todari.dev/health`의 응답 코드 200과
+  `{"ok":true}`를 확인한다. DB 연결 실패 시 503을 반환한다.
+  8090 포트는 내부 점검에만 사용한다. 운영 알림 수신처와 주기는 별도로 설정한다.
 
 - **systemd 저널 보존**: 기본값은 디스크를 잠식할 수 있다. `/etc/systemd/journald.conf`에
   `SystemMaxUse=500M` (또는 `MaxRetentionSec=14day`) 설정 후
   `sudo systemctl restart systemd-journald`. 일회성 정리는
   `sudo journalctl --vacuum-time=14d`.
-- **TODO — 에러 트래킹 (Sentry)**: 아직 미도입. 도입 시 추가할 패키지:
-  `pnpm --filter api add @sentry/node` (Hono 백엔드),
-  `pnpm --filter app add @sentry/nextjs` (웹), 네이티브 크래시까지 보려면
-  `@sentry/capacitor`. 출시 후 첫 스프린트에 넣을 것
-  ([docs/launch-checklist.md](docs/launch-checklist.md) 참고).
+- **에러 추적** — API는 `@sentry/node`를 포함한다. `SENTRY_DSN`이 없으면 전송하지
+  않는다. **2026-12-22 이전 코드에서는 켜지 않는다.** 로그인 오류 시 포털 비밀번호와
+  세션 토큰이 요청 정보로 전송된다. 이후 코드는 오류 종류, SQL 문, 호출 위치, 라우트와
+  메서드, 서버 환경 정보만 보내며 요청 본문·헤더·콘솔·SQL 값은 보내지 않는다
+  (`pnpm --filter api test:observability`). 처리방침에 반영한 뒤 설정한다. 앱 측 도입은
+  [출시 체크리스트](docs/launch-checklist.md)에서 별도 관리한다.
+- **포털 인증 장애** — `journalctl -u hgt-api | grep '\[portal\]'`. `PORTAL_UNAVAILABLE`은
+  연결 실패나 20초 초과, `PROFILE_UNAVAILABLE`·`birth date unreadable`·
+  `academic status missing`은 학교 화면 변경 가능성을 뜻한다. 반복되면 가입이 전부 막힌다.
+- **매칭 실패** — `[match-scheduler] … run failed`를 확인한다. 10분마다 다시 시도한다.
 
 ## Ops
 ```bash
 # manual match round
 curl -X POST http://localhost:8090/admin/match/run -H "X-Admin-Token: $ADMIN_TOKEN"
+# reports: list, then close (deleted one year after closing)
+curl http://localhost:8090/admin/reports -H "X-Admin-Token: $ADMIN_TOKEN"
+curl -X POST http://localhost:8090/admin/reports/$REPORT_ID/resolve -H "X-Admin-Token: $ADMIN_TOKEN"
+# lift a restriction
+curl -X DELETE http://localhost:8090/admin/bans/$STUDENT_ID -H "X-Admin-Token: $ADMIN_TOKEN"
 # redeploy after code changes (re-rsync from local, then:)
 cd ~/hgt-client && pnpm install --filter "api..." && pnpm --filter api db:migrate && sudo systemctl restart hgt-api
 sudo systemctl status hgt-api && journalctl -u hgt-api -n 50

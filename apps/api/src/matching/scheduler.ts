@@ -1,7 +1,9 @@
+import { logError } from "../lib/observability";
 import { runWeeklyMatch, weekStartMonday, KST_OFFSET_MS } from "./engine";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
+const RETRY_MS = 10 * 60 * 1000;
 
 /** Epoch ms of this KST week's scheduled run: Monday 19:00 Asia/Seoul. */
 function thisWeeksFireTime(now: Date = new Date()): number {
@@ -31,10 +33,13 @@ export function msUntilNextMonday19KST(now: Date = new Date()): number {
  * 2. Daily catch-up tick — if the instance was down at the scheduled time,
  *    the round is created on the next tick (or boot). It never runs EARLY:
  *    it no-ops until this week's Monday 19:00 KST has passed.
+ *
+ * A failed run is retried every 10 minutes instead of waiting for the next day.
  */
 export function startMatchScheduler(): void {
   if (process.env.MATCH_CRON_ENABLED !== "true") return;
 
+  let retry: NodeJS.Timeout | null = null;
   const tick = async (trigger: string) => {
     try {
       const result = await runWeeklyMatch();
@@ -42,7 +47,11 @@ export function startMatchScheduler(): void {
         console.log(`[match-scheduler] ran weekly match (${trigger}):`, JSON.stringify(result));
       }
     } catch (e) {
-      console.error(`[match-scheduler] ${trigger} run failed:`, e);
+      logError(`[match-scheduler] ${trigger} run failed`, e);
+      retry ??= setTimeout(() => {
+        retry = null;
+        void tick("retry");
+      }, RETRY_MS).unref();
     }
   };
 

@@ -6,7 +6,7 @@
 ## System overview
 
 ```
-┌────────────────────┐         HTTPS/WS          ┌─────────────────────────┐
+┌────────────────────┐         HTTPS/WSS         ┌─────────────────────────┐
 │ apps/app           │  ───────────────────────▶ │ apps/api (Hono, :8080)  │
 │ Next.js web        │   bearer session token    │  ├ REST routes          │
 │ + Capacitor iOS/   │ ◀───────────────────────  │  ├ WS /ws (realtime)    │
@@ -17,50 +17,63 @@
 ┌───────┴────────────┐                           ┌───────────▼─────────────┐
 │ packages/contract  │ ◀── zod validation ────── │ PostgreSQL              │
 │ zod schemas/types  │                           │ (docker :5433 local,    │
-└────────────────────┘                           │  RDS in production)     │
+└────────────────────┘                           │  Docker on EC2)         │
                                                  └─────────────────────────┘
 External: Hongik portal (scraped at login, EUC-KR), Firebase FCM (push).
 ```
 
 ## Error envelope & global middleware
 
-Every response — success, validation error, 404, 500 — uses the
+Product routes use the
 `{ success, data }` envelope (`src/lib/response.ts`). `app.onError` logs and
 returns a generic Korean 500 (`HTTPException`s keep their own status);
 `app.notFound` returns the envelope too. A global `bodyLimit` rejects bodies
-over 64 KiB with a 413 envelope. The request logger masks the `?token=` query
-param on `/ws` lines so session tokens never reach logs.
+over 64 KiB with a 413 envelope. The request logger redacts WS tokens and
+legacy device-token paths. The Nginx access log uses the sanitized URI without
+query parameters. `GET /health` is a separate database probe returning `{ ok }` (200/503).
 
 ## Auth flow
 
 1. `POST /auth/hongik` with `{ id: 학번, pw }` (`apps/api/src/routes/auth.ts`).
-2. Server logs into the Hongik portal (`src/hongik/login.ts`, cheerio + iconv-lite) and
-   extracts verified facts: name, studentId, major, gender, age, academicStatus.
-   The password is forwarded only, never stored.
-3. Gates, in order: `academicStatus` must be in `HONGIK_ALLOWED_STATUSES`
-   (default 재학,휴학,졸업); the studentId must not be in `banned_students`
-   (403 "이용이 제한된 계정입니다…" — survives delete + re-signup).
-   Rate limits: 5/10min per student id, 300/10min per IP (`src/lib/rate-limit.ts`).
-4. User row upserted; `users.session` **rotated** (`src/lib/session-token.ts`) and any
-   sockets opened with the old token are closed; response `{ session, user }`.
-5. App stores the token in `localStorage.hgt_session` (`apps/app/src/lib/session.ts`)
-   and sends `Authorization: Bearer <session>` on every call. `sessionAuth` middleware
-   resolves it to a user row (`users.session` must be non-NULL; empty tokens rejected)
-   and touches `users.last_active_at` when >15 min stale (ops-only column — stripped
-   from all public user shapes). Any 401 in the app client redirects to `/signin`.
+2. `src/hongik/login.ts` reads name, student ID, major, academic status and
+   birth date from the portal. The parser prefers an explicit gender field and
+   falls back to the military-service row. Verify both fields against live school records
+   before launch. The password and birth date are transient.
+3. The same checks apply to pre-registration and app login. A complete, valid
+   birth date must establish age 19+ on the current Korean calendar date.
+   An unreadable date or a year alone returns 403 before issuing a session.
+   Academic status must be allowed by `HONGIK_ALLOWED_STATUSES` (default
+   재학,휴학,졸업). The student ID must be absent from `banned_students`.
+   Login is rate-limited to 5 attempts per ID and 300 per IP every 10 minutes.
+4. Save age at authentication and `users.age_verified_at` (migration 0004).
+   The server rotates the single session, removes old push registrations and
+   closes old sockets. The client stores the new session in `localStorage.hgt_session`
+   and sends it as a bearer token. `last_active_at` updates at most every 15 min.
+5. Legacy rows have no verification timestamp. The only permitted actions on
+   their old session are `POST /auth/logout` and `DELETE /me`. A 401 with
+   `data.code = AGE_RECHECK_REQUIRED` or a WS close 1008 with that reason
+   redirects to school re-verification while keeping those actions available.
+   Other 401s for the active session clear the token, draft and device preference.
+   Responses from an older session cannot clear a newer login.
+6. The public web app defaults to `waitlist`. Authenticated users land on
+   `/waitlist` before protected screens fetch matches or conversations. Native
+   builds and `NEXT_PUBLIC_WEB_APP_MODE=open` continue to onboarding or home.
+   Capacitor restarts at `/?signin` for full resets so Next can resolve `/signin`
+   after the local WebView loads the exported index.
 
-- **Logout**: `POST /auth/logout` (session-protected, optional `{ deviceToken }`)
-  sets `users.session = NULL`, deletes that device token, and closes the user's
-  sockets. Single-session model: re-login also invalidates previous tokens.
-- **Demo login (App Review)**: when `DEMO_ACCOUNTS="id:pw,id2:pw2"` is set, a
-  matching id+pw skips the portal entirely and upserts a fixed demo profile
-  (데모 / 데모대학과 / male / age 24 / 재학; studentId = the demo id). Disabled
-  when the env var is unset.
+- `POST /auth/logout` atomically removes the current session and push registrations.
+  `POST /me/devices` registers a token. `DELETE /me/devices` accepts `{ token }`
+  and only removes a registration belonging to that account. The old URL form
+  remains available for older builds.
+- App Review uses a reserved profile with a fixed adult age. Only an exact
+  `DEMO_ACCOUNTS` entry enables that login. Run `scripts/demo-seed.ts` for a
+  synthetic conversation, then remove access after review. See
+  [review notes](store-submission.md).
 
 ## Profile & keywords
 
 - Static selectable attributes live in `properties` (height/smoke/religion/mbti).
-  Reading them is public; `POST /property` additionally requires `X-Admin-Token`.
+  Reading them requires a bearer session. `POST /property` also requires `X-Admin-Token`.
 - The product's core profile model is **keywords** (`keywords` table, 5 categories:
   성격/취미/관심사/라이프스타일/가치관, seeded by `apps/api/scripts/seed-keywords.ts`):
   - `user_self_keywords` — how the user describes themself
@@ -72,8 +85,9 @@ param on `/ws` lines so session tokens never reach logs.
   refuses to store a non-null `religionId` (400) unless the user already has
   `users.sensitive_consent_at` set OR the same request sends
   `agreedToSensitive: true` (which stamps it). Onboarding `StepTerms` collects
-  this as a SEPARATE optional consent and gates the religion picker. `religionId`
-  is dropped when consent is withdrawn.
+  this as a separate optional consent and gates the religion picker. Saving
+  `agreedToSensitive: false` clears both `religionId` and the consent timestamp
+  in the same transaction.
 - **Activation default-in**: the FIRST `agreedToTerms: true` (i.e. while
   `termsAgreedAt` is still NULL) also sets `explore = true` unless the same
   request sets `explore` explicitly. The app should message this:
@@ -89,11 +103,12 @@ param on `/ws` lines so session tokens never reach logs.
   it no-ops until this week's fire time has passed. Manual:
   `POST /admin/match/run` (X-Admin-Token). Idempotent per week via
   `match_rounds.weekStart` unique; re-runs only pair still-unmatched users.
-- **Candidates**: `explore = true` AND `termsAgreedAt` set AND studentId not in
+- **Candidates** must have a verified age of at least 19. Both reserved review
+  profiles are excluded. Other requirements include `explore = true` AND `termsAgreedAt` set AND studentId not in
   `banned_students` (banned users keep their row until deletion) AND not
   long-dormant (`last_active_at` within `MATCH_INACTIVE_DAYS`, default 21; NULL
   counts as active; set 0 to disable during cold-start), with ≥1 self and ≥1
-  ideal keyword, split by verified gender.
+  ideal keyword, split by portal-derived gender.
 - **Scoring** (`score.ts`, pure functions — safe to unit-test):
   `directionalScore(ideal, self)` = 1.0 per exact keyword match, 0.3 per same-category
   match; `pairScore` symmetrizes, adds an age-window bonus, and returns 0 for past
@@ -104,13 +119,15 @@ param on `/ws` lines so session tokens never reach logs.
   pair (pre-existing pair conversations are kept), then notify both sides:
   WS `{ type: "match", partner: PartnerUser, conversationId }` + FCM push whose
   `data` includes `conversationId` for deep-linking.
-- **Read model**: `GET /me/match` returns `{ current, previous }`
+- **Read model**: `GET /me/match` returns `{ current, previous, thisWeekRevealed }`
   (`myMatchResponseSchema`): `current` = this KST week's match, `previous` = the
-  most recent earlier one. Each `matchResultSchema` carries an **enriched
+  most recent earlier one. Only a completed round sets `thisWeekRevealed`.
+  A demo match can exist before the weekly run without triggering a no-match
+  notice for other members. Each `matchResultSchema` carries an **enriched
   partner** (`matchPartnerSchema` = `partnerUserSchema` + `partnerKeywords`
   grouped by category + `partnerProperties` resolved to display values),
   `sharedKeywords`, and the `conversationId` (nullable). Pairs with a block in
-  either direction are excluded. The raw compatibility `score` is **not** exposed
+  either direction and unverified partners are excluded from matches and chat. The raw compatibility `score` is **not** exposed
   to the client (server-side only, for assignment/debug).
 
 ## Chat & realtime
@@ -121,7 +138,7 @@ param on `/ws` lines so session tokens never reach logs.
 - Partner objects everywhere use `partnerUserSchema`/`toPartnerUser()`
   (`src/lib/public-user.ts`) — id, name, major, age, gender, army,
   academicStatus, description only. **Never** return a full user row for anyone
-  but the profile owner; `toPublicUser()` (owner shape) strips `session` and
+  but the profile owner; `toPublicUser()` (owner shape) strips `session`, `ageVerifiedAt` and
   `lastActiveAt`.
 - Send path (`src/routes/chat.ts`): content filter → persist →
   `broadcastToUser()` over WS → FCM push (body truncated to 80 chars; `data`
@@ -150,7 +167,11 @@ param on `/ws` lines so session tokens never reach logs.
 - **Admin ban**: `POST /admin/users/:id/ban { reason }` (X-Admin-Token) upserts
   `banned_students` from the user's studentId, nulls the session and closes
   sockets. Banned users cannot log back in (see Auth) and are excluded from the
-  matching pool.
+  matching pool. Their push registrations are removed too.
+  `DELETE /admin/bans/:studentId` lifts the restriction and deletes the record.
+- **Retention**: `POST /admin/reports/:id/resolve` closes a report. The API
+  deletes resolved reports after one year (`src/lib/retention.ts`, on boot and
+  daily). Unresolved reports are kept. The privacy policy states these periods.
 
 ## Removed/changed surface (privacy audit, 2026-06)
 
@@ -165,7 +186,7 @@ param on `/ws` lines so session tokens never reach logs.
 
 ```
 users (session, studentId, gender, academicStatus, explore, canCc,
-       targetMin/MaxAge, termsAgreedAt, sensitiveConsentAt, lastActiveAt)
+       age, ageVerifiedAt, targetMin/MaxAge, termsAgreedAt, sensitiveConsentAt, lastActiveAt)
 ├─ user_self_keywords / user_ideal_keywords → keywords(category, value)
 ├─ height/smoke/religion/mbti property ids → properties(type, value)
 ├─ device_tokens (push), blocks, reports (+ reported_* snapshots, FKs set-null)
@@ -183,24 +204,17 @@ do **NOT** drop yet, removal is a future migration): `user_hobbies`,
 `user_targets`, `user_ex_partners`, `users.partnerId`. Past-partner exclusion
 actually uses prior `matches` rows.
 
-## Deployment topology (details: `DEPLOY.md`)
+## Deployment topology
 
-- **API**: EC2 (ap-northeast-2), systemd unit `deploy/hgt-api.service`, port 8090,
-  Postgres in docker on the same host (localhost-only). Match cron enabled here.
-  Schema changes ship as Drizzle migrations (`pnpm db:generate` → commit →
-  `pnpm db:migrate` on the server); latest is `0002_productive_lifeguard.sql`.
-- **Web**: optional Vercel deploy of `apps/app` with `/api/*` rewrites to EC2.
-- **Native**: Capacitor static export with `NEXT_PUBLIC_API_URL` baked in at build.
-- Known pre-launch hardening gaps: no TLS in front of the API yet (Caddyfile prepared
-  in `deploy/`), Firebase service account optional, admin token must be strong.
+- The EC2 host runs the API on port 8090 and PostgreSQL in Docker. Nginx
+  terminates HTTPS/WSS. See [DEPLOY.md](../DEPLOY.md) for migrations, release
+  ordering, backups, recovery and CI triggers.
+- Vercel serves the landing site and app separately. A Capacitor export bakes
+  the API origin into its JS bundle. See [CAPACITOR.md](../apps/app/CAPACITOR.md).
 
-## Testing reality
+## Testing
 
-There is no jest/vitest suite. Verification =
-`pnpm build && pnpm lint && pnpm check-types` + the ad-hoc integration scripts in
-`apps/api/scripts/test-*.ts` (run with `pnpm --filter api exec tsx scripts/<name>.ts`
-against a running local stack) + visual QA via the `mobile-qa` skill.
-The test scripts self-create prefixed users and run matching in **isolated
-non-current weeks** so they never disturb the live/QA round (`qa-seed.ts` owns
-the current week). When adding pure logic (e.g. scoring), prefer making it a
-pure function so a future test suite can cover it.
+Run `pnpm build && pnpm lint && pnpm check-types` with Next dev servers stopped.
+Integration scripts require a disposable database. Some change the current
+match round or temporarily disable other participants. See
+[API checks](../apps/api/README.md) and the [launch checklist](launch-checklist.md).

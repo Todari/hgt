@@ -1,5 +1,6 @@
-import { and, eq, gt, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, ne, notInArray, or } from "drizzle-orm";
 import { db } from "../db/client";
+import { verifiedAdult } from "../db/verified-member";
 import {
   users,
   keywords,
@@ -15,6 +16,7 @@ import { pairScore, type Candidate, type ScoredKeyword } from "./score";
 import { maxWeightBipartite } from "./assign";
 import { sendPush } from "../push/send";
 import { broadcastToUser } from "../ws/registry";
+import { DEMO_PARTNER_ID, DEMO_REVIEWER } from "../lib/demo";
 import { toPartnerUser } from "../lib/public-user";
 import { persistMatches, repairMissingConversations } from "./persistence";
 
@@ -93,7 +95,10 @@ async function loadCandidates(): Promise<Candidate[]> {
     .from(users)
     .where(
       and(
+        verifiedAdult,
         eq(users.explore, true),
+        ne(users.studentId, DEMO_PARTNER_ID),
+        or(ne(users.name, DEMO_REVIEWER.name), ne(users.major, DEMO_REVIEWER.major)),
         isNotNull(users.termsAgreedAt),
         notInArray(
           users.studentId,
@@ -134,7 +139,7 @@ async function loadCandidates(): Promise<Candidate[]> {
 
 /**
  * Run the weekly match for `weekStart` (default: this week's Monday).
- * Idempotent: a completed round is returned as-is rather than re-run.
+ * Later runs in the same week only pair people who are still unmatched.
  */
 export async function runWeeklyMatch(weekStart: string = weekStartMonday()): Promise<MatchRunResult> {
   await repairMissingConversations(db);
@@ -144,7 +149,8 @@ export async function runWeeklyMatch(weekStart: string = weekStartMonday()): Pro
     .where(eq(matchRounds.weekStart, weekStart))
     .limit(1);
 
-  const firstRun = !existing;
+  // Review seeding can create a pending round before the scheduled run.
+  const firstRun = existing?.status !== "completed";
   let round = existing;
   if (!round) {
     const [created] = await db.insert(matchRounds).values({ weekStart })

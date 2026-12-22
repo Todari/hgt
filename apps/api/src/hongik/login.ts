@@ -18,6 +18,8 @@ import iconv from "iconv-lite";
 const LOGIN_URL = "https://ap.hongik.ac.kr/login/LoginExec3.php";
 const HOME_URL = "https://cn.hongik.ac.kr/";
 const INFO_URL = "https://cn.hongik.ac.kr/stud/A/01000/01000.jsp";
+/** One deadline for the whole exchange, so a stalled portal cannot hold a sign-in open. */
+const PORTAL_TIMEOUT_MS = 20_000;
 const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
@@ -30,19 +32,49 @@ export type HongikProfile = {
   academicStatus: string | null; // 재학 / 휴학 / 졸업 / 수료 ...
 };
 
-export type HongikAuthErrorCode = "INVALID_CREDENTIALS" | "PROFILE_UNAVAILABLE";
+export type HongikAuthErrorCode = "INVALID_CREDENTIALS" | "PORTAL_UNAVAILABLE" | "PROFILE_UNAVAILABLE";
 
 export class HongikAuthError extends Error {
   constructor(
     public readonly code: HongikAuthErrorCode,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = "HongikAuthError";
   }
 }
 
+const portalUnavailable = (cause?: unknown) =>
+  new HongikAuthError("PORTAL_UNAVAILABLE", "학교 포털에 연결하지 못했어요. 잠시 후 다시 시도해주세요.", { cause });
+
 type Jar = Map<string, string>;
+
+/** Completed years on today's Korean calendar date. Never infer age from a year alone. */
+export function ageFromSchoolRecord(value: string | null, now = new Date()): number | null {
+  if (!value) return null;
+  const raw = value.trim();
+  const parts =
+    /^(\d{4})(\d{2})(\d{2})$/.exec(raw) ??
+    /^(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})\.?$/.exec(raw) ??
+    /^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일$/.exec(raw);
+  if (!parts) return null;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]);
+  const day = Number(parts[3]);
+  const birth = new Date(Date.UTC(year, month - 1, day));
+  if (
+    year < 1900 ||
+    birth.getUTCFullYear() !== year ||
+    birth.getUTCMonth() + 1 !== month ||
+    birth.getUTCDate() !== day
+  ) return null;
+
+  const today = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const beforeBirthday = (today.getUTCMonth() + 1) * 100 + today.getUTCDate() < month * 100 + day;
+  const age = today.getUTCFullYear() - year - Number(beforeBirthday);
+  return age >= 0 ? age : null;
+}
 
 function decodeBody(buf: Buffer, res: Response): string {
   const ct = res.headers.get("content-type") ?? "";
@@ -75,42 +107,53 @@ function seedCookiesFromBody(jar: Jar, body: string): number {
   return count;
 }
 
+/** One portal request. Network failures and timeouts are not credential errors. */
+async function request(url: string, init: RequestInit) {
+  try {
+    const res = await fetch(url, { ...init, redirect: "manual" });
+    return { res, body: decodeBody(Buffer.from(await res.arrayBuffer()), res) };
+  } catch (cause) {
+    throw portalUnavailable(cause);
+  }
+}
+
 /** GET following redirects manually while accumulating cookies. */
-async function get(url: string, jar: Jar): Promise<string> {
+async function get(url: string, jar: Jar, signal: AbortSignal): Promise<string> {
   let current = url;
   for (let hop = 0; hop < 6; hop++) {
-    const res = await fetch(current, { headers: { Cookie: cookieHeader(jar), "User-Agent": UA }, redirect: "manual" });
+    const { res, body } = await request(current, { headers: { Cookie: cookieHeader(jar), "User-Agent": UA }, signal });
     absorb(jar, res);
     const loc = res.headers.get("location");
     if (res.status >= 300 && res.status < 400 && loc) {
       current = new URL(loc, current).toString();
       continue;
     }
-    return decodeBody(Buffer.from(await res.arrayBuffer()), res);
+    return body;
   }
   return "";
 }
 
 export async function authenticateHongik(id: string, pw: string): Promise<HongikProfile> {
   const jar: Jar = new Map();
+  const signal = AbortSignal.timeout(PORTAL_TIMEOUT_MS);
 
-  const loginRes = await fetch(LOGIN_URL, {
+  const { res: loginRes, body: loginBody } = await request(LOGIN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA },
     body: new URLSearchParams({ USER_ID: id, PASSWD: pw, Refer: "https://cn.hongik.ac.kr" }),
-    redirect: "manual",
+    signal,
   });
-  const loginBody = decodeBody(Buffer.from(await loginRes.arrayBuffer()), loginRes);
   seedCookiesFromBody(jar, loginBody);
   absorb(jar, loginRes);
 
   if (jar.size === 0) {
+    if (loginRes.status >= 500) throw portalUnavailable();
     throw new HongikAuthError("INVALID_CREDENTIALS", "학번 또는 비밀번호가 올바르지 않습니다.");
   }
 
   // Establish the cn session (token handoff) then load the 학적 info page.
-  await get(HOME_URL, jar);
-  const html = await get(INFO_URL, jar);
+  await get(HOME_URL, jar, signal);
+  const html = await get(INFO_URL, jar, signal);
   if (html.length < 1200 || /통합로그인 후 접속/.test(html)) {
     throw new HongikAuthError("PROFILE_UNAVAILABLE", "학적 정보를 불러오지 못했습니다.");
   }
@@ -132,14 +175,15 @@ export async function authenticateHongik(id: string, pw: string): Promise<Hongik
   if (!studentId || !name) {
     throw new HongikAuthError("PROFILE_UNAVAILABLE", "프로필 파싱에 실패했습니다.");
   }
-  const birthYear = valueAfter("생년월일")?.match(/\d{4}/)?.[0];
-
+  // Some portal layouts show an explicit value. Prefer it over the legacy row heuristic.
+  const gender = /^([남여])(?:자|성)?$/.exec(valueAfter("성별") ?? "")?.[1];
+  const male = gender ? gender === "남" : cells.some((cell) => norm(cell).includes("군복무"));
   return {
     studentId,
     name,
     major: valueAfter("전공(국문)") ?? "",
-    gender: html.includes("군복무") ? "남" : "여", // males have a 군복무여부 row
-    age: birthYear ? new Date().getFullYear() - Number(birthYear) : null,
+    gender: male ? "남" : "여",
+    age: ageFromSchoolRecord(valueAfter("생년월일")),
     academicStatus: valueAfter("학적상태"),
   };
 }

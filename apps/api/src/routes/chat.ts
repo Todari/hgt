@@ -3,6 +3,7 @@ import { and, desc, eq, isNull, lt, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { sendMessageSchema } from "@hgt-client/contract";
 import { db } from "../db/client";
+import { verifiedAdult } from "../db/verified-member";
 import { conversations, messages, users, blocks } from "../db/schema";
 import { sendPush } from "../push/send";
 import { broadcastToUser } from "../ws/registry";
@@ -29,13 +30,24 @@ function serializeMessage(m: typeof messages.$inferSelect) {
   };
 }
 
-/** Returns the conversation only if `meId` is a participant. */
+/** The caller must be a participant and the other person must have verified their age. */
+function verifiedPartner(meId: string) {
+  return and(
+    verifiedAdult,
+    or(
+      and(eq(conversations.userAId, meId), eq(users.id, conversations.userBId)),
+      and(eq(conversations.userBId, meId), eq(users.id, conversations.userAId)),
+    ),
+  );
+}
+
 async function participantConversation(meId: string, convId: string) {
   // Non-uuid ids would make Postgres throw — treat them as "not found".
   if (!z.string().uuid().safeParse(convId).success) return null;
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, convId)).limit(1);
-  if (!conv || (conv.userAId !== meId && conv.userBId !== meId)) return null;
-  return conv;
+  const [row] = await db.select({ conv: conversations }).from(conversations)
+    .innerJoin(users, verifiedPartner(meId))
+    .where(eq(conversations.id, convId)).limit(1);
+  return row?.conv ?? null;
 }
 
 // GET /conversations — my conversations with partner + last message.
@@ -50,17 +62,14 @@ chatRoutes.get("/conversations", async (c) => {
     blockRows.flatMap((b) => [b.blockerId, b.blockedId]).filter((id) => id !== me.id),
   );
   const convs = await db
-    .select()
+    .select({ conv: conversations, partner: users })
     .from(conversations)
-    .where(or(eq(conversations.userAId, me.id), eq(conversations.userBId, me.id)))
+    .innerJoin(users, verifiedPartner(me.id))
     .orderBy(desc(conversations.createdAt));
 
   const result = [];
-  for (const conv of convs) {
-    const partnerId = conv.userAId === me.id ? conv.userBId : conv.userAId;
-    if (blockedIds.has(partnerId)) continue;
-    const [partner] = await db.select().from(users).where(eq(users.id, partnerId)).limit(1);
-    if (!partner) continue;
+  for (const { conv, partner } of convs) {
+    if (blockedIds.has(partner.id)) continue;
     const [last] = await db
       .select()
       .from(messages)

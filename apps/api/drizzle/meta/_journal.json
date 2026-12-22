@@ -29,6 +29,20 @@
       "when": 1781491961985,
       "tag": "0003_tricky_nuke",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797841708230,
+      "tag": "0004_verify_member_age",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797908860896,
+      "tag": "0005_report_retention",
+      "breakpoints": true
     }
   ]
 }

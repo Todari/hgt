@@ -45,6 +45,11 @@ export type CreatePropertyInput = z.infer<typeof createPropertySchema>;
 /* Auth — Hongik portal login                                          */
 /* ------------------------------------------------------------------ */
 
+/** Minimum completed years of age, evaluated on the school record in KST. */
+export const MIN_MEMBER_AGE = 19;
+/** Auth error / WebSocket close reason. The session may still be used to leave. */
+export const AGE_RECHECK_REQUIRED = "AGE_RECHECK_REQUIRED";
+
 /** Korean domain enums (for self-reported fields like 군필 여부). */
 export const genderSchema = z.enum(["남", "여"]);
 export type Gender = z.infer<typeof genderSchema>;
@@ -113,7 +118,8 @@ export const partnerUserSchema = z.object({
 });
 export type PartnerUser = z.infer<typeof partnerUserSchema>;
 
-/** `POST /auth/logout` — optionally also unregisters one push device token. */
+/** `POST /auth/logout` revokes the single active session and its push registrations.
+ * Keep accepting deviceToken from older clients. */
 export const logoutSchema = z.object({
   deviceToken: z.string().min(1).optional(),
 });
@@ -149,15 +155,16 @@ export const updateProfileSchema = z.object({
   description: z.string().max(500).nullable().optional(),
   army: z.boolean().nullable().optional(),
   canCc: z.boolean().optional(),
-  targetMinAge: z.number().int().min(18).max(99).nullable().optional(),
-  targetMaxAge: z.number().int().min(18).max(99).nullable().optional(),
+  targetMinAge: z.number().int().min(MIN_MEMBER_AGE).max(99).nullable().optional(),
+  targetMaxAge: z.number().int().min(MIN_MEMBER_AGE).max(99).nullable().optional(),
   explore: z.boolean().optional(),
   heightId: z.string().uuid().nullable().optional(),
   smokeId: z.string().uuid().nullable().optional(),
   religionId: z.string().uuid().nullable().optional(),
   mbtiId: z.string().uuid().nullable().optional(),
   agreedToTerms: z.boolean().optional(), // true → stamp termsAgreedAt = now
-  agreedToSensitive: z.boolean().optional(), // true → stamp sensitiveConsentAt = now (required before religionId)
+  // true grants consent, false withdraws it and clears religion, omitted preserves it.
+  agreedToSensitive: z.boolean().optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
@@ -254,6 +261,9 @@ export const registerDeviceSchema = z.object({
   token: z.string().min(1),
 });
 export type RegisterDeviceInput = z.infer<typeof registerDeviceSchema>;
+
+export const unregisterDeviceSchema = registerDeviceSchema.pick({ token: true });
+export type UnregisterDeviceInput = z.infer<typeof unregisterDeviceSchema>;
 
 /** Realtime events pushed over the WebSocket (server → client). */
 export const wsServerEventSchema = z.discriminatedUnion("type", [

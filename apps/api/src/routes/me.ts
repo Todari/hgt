@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { updateProfileSchema } from "@hgt-client/contract";
 import { db } from "../db/client";
 import { users, keywords, properties, userSelfKeywords, userIdealKeywords } from "../db/schema";
@@ -95,7 +95,7 @@ meRoutes.put("/me/profile", async (c) => {
 
   // 민감정보(종교) 별도 동의 — 개인정보보호법 제23조. religion을 새로 저장하려면
   // 이미 동의했거나 이번 요청에서 함께 동의해야 한다 (클라이언트 게이트만으로는 불충분).
-  const hasSensitiveConsent = user.sensitiveConsentAt !== null || p.agreedToSensitive === true;
+  const hasSensitiveConsent = p.agreedToSensitive ?? (user.sensitiveConsentAt !== null);
   if (typeof p.religionId === "string" && !hasSensitiveConsent) {
     return fail(c, "종교 정보를 입력하려면 민감정보 수집·이용에 동의해야 합니다.", 400);
   }
@@ -113,6 +113,9 @@ meRoutes.put("/me/profile", async (c) => {
   if (p.mbtiId !== undefined) scalar.mbtiId = p.mbtiId;
   if (p.agreedToSensitive === true && user.sensitiveConsentAt === null) {
     scalar.sensitiveConsentAt = new Date();
+  } else if (p.agreedToSensitive === false) {
+    scalar.sensitiveConsentAt = null;
+    scalar.religionId = null;
   }
   if (p.agreedToTerms === true) {
     scalar.termsAgreedAt = new Date();
@@ -122,8 +125,13 @@ meRoutes.put("/me/profile", async (c) => {
     if (user.termsAgreedAt === null && p.explore === undefined) scalar.explore = true;
   }
 
-  await db.transaction(async (tx) => {
-    await tx.update(users).set(scalar).where(eq(users.id, user.id));
+  const saved = await db.transaction(async (tx) => {
+    // A concurrent withdrawal must also win over an in-flight profile edit.
+    const needsConsent = p.religionId && !scalar.sensitiveConsentAt;
+    const [updated] = await tx.update(users).set(scalar)
+      .where(and(eq(users.id, user.id), needsConsent ? isNotNull(users.sensitiveConsentAt) : undefined))
+      .returning({ id: users.id });
+    if (!updated) return false;
 
     if (p.selfKeywordIds) {
       await tx.delete(userSelfKeywords).where(eq(userSelfKeywords.userId, user.id));
@@ -141,7 +149,9 @@ meRoutes.put("/me/profile", async (c) => {
         );
       }
     }
+    return true;
   });
+  if (!saved) return fail(c, "프로필 정보가 변경됐어요. 다시 확인해주세요.", 409);
 
   const [fresh] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
   const base = fresh ? toPublicUser(fresh) : toPublicUser(user);

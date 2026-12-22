@@ -63,7 +63,7 @@ async function main() {
     const [u] = await db
       .insert(users)
       // termsAgreedAt is required since the engine gates the pool on consent.
-      .values({ studentId: PREFIX + sid, name, gender, age: 23, major: "테스트학과", explore: true, canCc: true, termsAgreedAt: terms ? new Date() : null })
+      .values({ studentId: PREFIX + sid, name, gender, age: 23, ageVerifiedAt: new Date(), major: "테스트학과", explore: true, canCc: true, termsAgreedAt: terms ? new Date() : null })
       .returning();
     if (self.length) await db.insert(userSelfKeywords).values(self.map((v) => ({ userId: u!.id, keywordId: kid(v) })));
     if (ideal.length) await db.insert(userIdealKeywords).values(ideal.map((v) => ({ userId: u!.id, keywordId: kid(v) })));

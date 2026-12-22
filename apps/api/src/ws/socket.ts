@@ -1,9 +1,11 @@
 import { upgradeWebSocket } from "@hono/node-server";
+import { AGE_RECHECK_REQUIRED } from "@hgt-client/contract";
 import type { Hono } from "hono";
 import type { WebSocket as NodeWebSocket } from "ws";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "../db/client";
 import { users } from "../db/schema";
+import { verifiedAdult } from "../db/verified-member";
 import { rateLimit } from "../lib/rate-limit";
 import { register, startAppHeartbeat } from "./registry";
 
@@ -25,14 +27,16 @@ export function setupWebSocket(app: Hono) {
     upgradeWebSocket(async (c) => {
       const token = c.req.query("token") ?? "";
       let userId: string | null = null;
+      let needsAgeCheck = false;
       if (token) {
         const [u] = await db
-          .select({ id: users.id })
+          .select({ id: users.id, verified: verifiedAdult })
           .from(users)
           // isNotNull is belt-and-braces: a logged-out user has session = NULL.
           .where(and(isNotNull(users.session), eq(users.session, token)))
           .limit(1);
-        userId = u?.id ?? null;
+        if (u?.verified) userId = u.id;
+        else needsAgeCheck = Boolean(u);
       }
 
       let unregister: (() => void) | null = null;
@@ -40,7 +44,7 @@ export function setupWebSocket(app: Hono) {
       return {
         onOpen(_event, ws) {
           if (!userId) {
-            ws.close(1008, "unauthorized");
+            ws.close(1008, needsAgeCheck ? AGE_RECHECK_REQUIRED : "unauthorized");
             return;
           }
           // 연결 폭주 방지 — 10회/분 초과 시 정중히 끊는다.

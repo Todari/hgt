@@ -9,13 +9,14 @@
  *   # or pass the id explicitly:
  *   pnpm --filter api exec tsx scripts/demo-seed.ts review01
  *
- * Safe for production: it does NOT run the weekly matcher or touch the global
- * match round / other users — it inserts the demo match + conversation directly
- * and only ever removes its own demo partner (prefix DEMOSEED_). The reviewer
- * logs in normally afterwards (login rotates the session but keeps this data).
+ * It can create a pending round. It never runs the weekly matcher or marks
+ * the round complete. Only its own demo partner is replaced. The reviewer
+ * logs in normally afterwards. Temporary sessions are revoked on exit.
  */
 import "dotenv/config";
-import { and, eq, like, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { DEMO_PARTNER_ID, DEMO_REVIEWER } from "../src/lib/demo";
+import { createSessionToken } from "../src/lib/session-token";
 import { db } from "../src/db/client";
 import {
   users,
@@ -31,11 +32,8 @@ import { weekStartMonday } from "../src/matching/engine";
 // another service on a shared host). DEMO_SEED_BASE still overrides.
 const BASE =
   process.env.DEMO_SEED_BASE ?? `http://localhost:${process.env.PORT ?? 8080}`;
-const PARTNER_PREFIX = "DEMOSEED_";
-// Deterministic throwaway sessions so we can call the authed profile endpoint.
-// The reviewer's real login rotates the demo user's session afterwards.
-const DEMO_SESSION = "demo_seed_session_aaaaaaaaaaaaaaaaaaaaaaaa";
-const PARTNER_SESSION = "demo_seed_session_partner_bbbbbbbbbbbbbbbbbb";
+const DEMO_SESSION = createSessionToken();
+const PARTNER_SESSION = createSessionToken();
 const authed = (s: string) => ({ "Content-Type": "application/json", Authorization: `Bearer ${s}` });
 
 function resolveDemoId(): string {
@@ -62,6 +60,7 @@ async function setProfile(session: string, body: Record<string, unknown>) {
 
 async function main() {
   const demoId = resolveDemoId();
+  if (demoId === DEMO_PARTNER_ID) throw new Error("Reserved demo partner ID.");
   const cat = await db.select().from(keywords);
   const kid = (v: string) => {
     const k = cat.find((x) => x.value === v);
@@ -69,20 +68,20 @@ async function main() {
     return k.id;
   };
 
-  // Clean any prior demo partner (cascades its match + conversation + messages).
-  await db.delete(users).where(like(users.studentId, `${PARTNER_PREFIX}%`));
-
   // Upsert the demo user (studentId = the DEMO_ACCOUNTS id so login finds it).
   const [existingDemo] = await db
-    .select({ id: users.id })
+    .select({ id: users.id, name: users.name, major: users.major })
     .from(users)
     .where(eq(users.studentId, demoId))
     .limit(1);
   let demoUserId: string;
   if (existingDemo) {
+    if (existingDemo.name !== DEMO_REVIEWER.name || existingDemo.major !== DEMO_REVIEWER.major) {
+      throw new Error("Refusing to overwrite a non-demo user.");
+    }
     await db
       .update(users)
-      .set({ session: DEMO_SESSION, explore: true, updatedAt: new Date() })
+      .set({ session: DEMO_SESSION, ageVerifiedAt: new Date(), explore: true, updatedAt: new Date() })
       .where(eq(users.id, existingDemo.id));
     demoUserId = existingDemo.id;
   } else {
@@ -91,10 +90,10 @@ async function main() {
         .insert(users)
         .values({
           studentId: demoId,
-          name: "데모",
+          ...DEMO_REVIEWER,
           gender: true,
           age: 24,
-          major: "데모대학과",
+          ageVerifiedAt: new Date(),
           description: "데모 계정입니다. 영화와 음악을 좋아해요.",
           explore: true,
           canCc: true,
@@ -106,16 +105,21 @@ async function main() {
     demoUserId = inserted.id;
   }
 
-  // Demo partner (female).
+  // Only replace the reserved partner, never other accounts with a similar ID.
+  const identity = { studentId: DEMO_PARTNER_ID, name: "이서연", major: "시각디자인과" };
+  await db.delete(users).where(and(
+    eq(users.studentId, identity.studentId),
+    eq(users.name, identity.name),
+    eq(users.major, identity.major),
+  ));
   const partner = (
     await db
       .insert(users)
       .values({
-        studentId: `${PARTNER_PREFIX}F`,
-        name: "이서연",
+        ...identity,
         gender: false,
         age: 23,
-        major: "시각디자인과",
+        ageVerifiedAt: new Date(),
         description: "그림 그리고 전시 보러 다니는 걸 좋아해요. 영화도 자주 봐요.",
         explore: true,
         canCc: true,
@@ -180,9 +184,17 @@ async function main() {
     .where(eq(messages.conversationId, conversation.id))
     .limit(1);
   if (existingMsgs.length === 0) {
+    // A multi-row insert otherwise gives both messages the same timestamp.
+    const now = Date.now();
     await db.insert(messages).values([
-      { conversationId: conversation.id, senderId: partner.id, body: "안녕하세요! 프로필 보고 연락드려요 :)" },
-      { conversationId: conversation.id, senderId: demoUserId, body: "안녕하세요 반가워요! 영화 좋아하신다니 반갑네요" },
+      {
+        conversationId: conversation.id, senderId: partner.id, createdAt: new Date(now - 60_000),
+        body: "안녕하세요! 저도 영화 보는 걸 좋아해요. 요즘 어떤 영화 보세요?",
+      },
+      {
+        conversationId: conversation.id, senderId: demoUserId, createdAt: new Date(now),
+        body: "반가워요! 요즘은 독립 영화를 자주 봐요. 서연님은요?",
+      },
     ]);
   }
 
@@ -191,17 +203,22 @@ async function main() {
       {
         ok: true,
         demoId,
-        note: "Log in via DEMO_ACCOUNTS (id:pw). The session above is temporary and is rotated on login.",
         conversationId: conversation.id,
       },
       null,
       2,
     ),
   );
-  process.exit(0);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+main()
+  .finally(async () => {
+    // A reviewer may already have signed in and rotated their session.
+    await db.update(users).set({ session: null })
+      .where(inArray(users.session, [DEMO_SESSION, PARTNER_SESSION]));
+  })
+  .then(() => process.exit(0))
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });

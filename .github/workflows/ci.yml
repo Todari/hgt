@@ -1,4 +1,4 @@
-# CI: lint + typecheck + normal web build (turbo).
+# CI: lint + typecheck + API integration checks + normal web build (turbo).
 # The Capacitor static export (BUILD_TARGET=capacitor) is a local/release flow,
 # not built here. Keep this single-job and fast.
 name: CI
@@ -17,6 +17,18 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Disposable database for the API integration checks.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hgt
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: hgt_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hgt -d hgt_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -34,5 +46,9 @@ jobs:
       - run: pnpm lint
 
       - run: pnpm check-types
+
+      - run: pnpm --filter api test:integration
+        env:
+          DATABASE_URL: postgres://hgt:ci@127.0.0.1:5433/hgt_test
 
       - run: pnpm build
