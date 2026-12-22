@@ -7,6 +7,7 @@
 import "dotenv/config";
 import { AGE_RECHECK_REQUIRED } from "@hgt-client/contract";
 import { eq, inArray, like } from "drizzle-orm";
+import { WebSocket } from "ws"; // Node 20 has no global WebSocket
 import { db } from "../src/db/client";
 import { users, keywords, matchRounds } from "../src/db/schema";
 import { runWeeklyMatch } from "../src/matching/engine";
@@ -33,20 +34,13 @@ const j = async (r: Response) => {
   }
 };
 
-interface WSLike {
-  addEventListener(type: string, cb: (evt: { data?: string; code?: number; reason?: string }) => void, opts?: { once?: boolean }): void;
-  send(data: string): void;
-  close(): void;
-}
-const WebSocketCtor = (globalThis as unknown as { WebSocket: new (url: string) => WSLike }).WebSocket;
-
 async function cleanup() {
   await db.delete(matchRounds).where(eq(matchRounds.weekStart, WEEK));
   await db.delete(users).where(like(users.studentId, `${PREFIX}%`));
 }
 
 /** Next event of the given type — skips the app-level `ping` heartbeat. */
-function nextEvent(ws: WSLike, type: string, timeoutMs: number): Promise<any> {
+function nextEvent(ws: WebSocket, type: string, timeoutMs: number): Promise<any> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("WS message timeout")), timeoutMs);
     ws.addEventListener("message", (evt) => {
@@ -83,7 +77,7 @@ async function main() {
 
   const socketUrl = `${BASE.replace(/^http/, "ws")}/ws?token=${SESS_F}`;
   await db.update(users).set({ ageVerifiedAt: null }).where(eq(users.id, f.id));
-  const legacy = new WebSocketCtor(socketUrl);
+  const legacy = new WebSocket(socketUrl);
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Expected a re-verification close")), 5000);
     legacy.addEventListener("close", ({ code, reason }) => {
@@ -94,7 +88,7 @@ async function main() {
   });
   console.log("  ✅ 기존 세션은 재인증 전 실시간 연결 거절");
   await db.update(users).set({ ageVerifiedAt: new Date() }).where(eq(users.id, f.id));
-  const ws = new WebSocketCtor(socketUrl);
+  const ws = new WebSocket(socketUrl);
   await new Promise<void>((res, rej) => {
     const t = setTimeout(() => rej(new Error("WS open timeout")), 5000);
     ws.addEventListener("open", () => { clearTimeout(t); res(); }, { once: true });
