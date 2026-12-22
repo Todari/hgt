@@ -228,14 +228,12 @@ echo "POSTGRES_PASSWORD=$NEW_PW" >> ~/hgt-client/.env
   `{"ok":true}`를 확인한다. DB 연결 실패 시 503을 반환한다.
   8090 포트는 내부 점검에만 사용한다. 운영 알림 수신처와 주기는 별도로 설정한다.
 
-- **접속 기록 보존** — 처리방침은 최대 30일로 안내한다. `/etc/logrotate.d/nginx`는
-  `daily`, `rotate 14`지만 `notifempty` 때문에 비어 있는 날을 건너뛰어, 오류 기록이 30일
-  넘게 남는다(2026-12-22 확인). `ifempty`로 바꾸면 15일 안에 삭제된다. 이 설정은 같은
-  서버의 다른 서비스에도 적용된다. 아래 저널 보존 기간도 함께 설정한다.
-- **systemd 저널 보존**: 기본값은 디스크를 잠식할 수 있다. `/etc/systemd/journald.conf`에
-  `SystemMaxUse=500M`과 `MaxRetentionSec=14day` 설정 후
-  `sudo systemctl restart systemd-journald`. 일회성 정리는
-  `sudo journalctl --vacuum-time=14d`.
+- **접속 기록과 저널 보존** — 처리방침은 최대 30일로 안내한다. 2026-12-22 운영 서버에
+  적용했으며 같은 서버의 다른 서비스에도 적용된다.
+  - `/etc/logrotate.d/nginx`: `daily`, `rotate 14`, `ifempty`. `notifempty`로 되돌리면
+    비어 있는 날을 건너뛰어 오류 기록이 30일 넘게 남는다.
+  - `/etc/systemd/journald.conf.d/retention.conf`: `MaxFileSec=1week`,
+    `MaxRetentionSec=3week`, `SystemMaxUse=500M`. 파일 단위로 삭제하므로 매주 교체한다.
 - **에러 추적** — API는 `@sentry/node`를 포함한다. `SENTRY_DSN`이 없으면 전송하지
   않는다. **2026-12-22 이전 코드에서는 켜지 않는다.** 로그인 오류 시 포털 비밀번호와
   세션 토큰이 요청 정보로 전송된다. 이후 코드는 오류 종류, SQL 문, 호출 위치, 라우트와
