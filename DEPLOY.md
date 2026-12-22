@@ -167,6 +167,11 @@ the isolated reviewer fixture for the submission week (`apps/api/scripts/demo-se
 `--sse AES256`을 쓰고, 업로드가 실패하면 이전 로컬 사본을 지우지 않고 오류로 종료한다.
 S3에서의 만료는 별도의 수명 주기 규칙으로 관리한다. 배포만으로 복사가 켜지지 않는다.
 
+처리방침은 백업을 **최대 30일** 보관한다고 안내한다. `RETENTION_DAYS`는 28 이하로 두고,
+버킷은 서울 리전에 만들며 현재 버전과 이전 버전이 합쳐서 30일 안에 만료되도록 설정한다.
+배포 전 수동 백업도 `/var/backups/hgt/hgt-*.sql.gz`로 만들어야 자동 삭제된다. 다른 경로에
+만든 사본은 30일 안에 직접 지운다.
+
 ```bash
 sudo install -d -m 700 -o ubuntu -g ubuntu /var/backups/hgt
 # Existing crontab on a UTC host, every day at 04:30 KST.
@@ -223,10 +228,12 @@ echo "POSTGRES_PASSWORD=$NEW_PW" >> ~/hgt-client/.env
   `{"ok":true}`를 확인한다. DB 연결 실패 시 503을 반환한다.
   8090 포트는 내부 점검에만 사용한다. 운영 알림 수신처와 주기는 별도로 설정한다.
 
-- **systemd 저널 보존**: 기본값은 디스크를 잠식할 수 있다. `/etc/systemd/journald.conf`에
-  `SystemMaxUse=500M` (또는 `MaxRetentionSec=14day`) 설정 후
-  `sudo systemctl restart systemd-journald`. 일회성 정리는
-  `sudo journalctl --vacuum-time=14d`.
+- **접속 기록과 저널 보존** — 처리방침은 최대 30일로 안내한다. 2026-12-22 운영 서버에
+  적용했으며 같은 서버의 다른 서비스에도 적용된다.
+  - `/etc/logrotate.d/nginx`: `daily`, `rotate 14`, `ifempty`. `notifempty`로 되돌리면
+    비어 있는 날을 건너뛰어 오류 기록이 30일 넘게 남는다.
+  - `/etc/systemd/journald.conf.d/retention.conf`: `MaxFileSec=1week`,
+    `MaxRetentionSec=3week`, `SystemMaxUse=500M`. 파일 단위로 삭제하므로 매주 교체한다.
 - **에러 추적** — API는 `@sentry/node`를 포함한다. `SENTRY_DSN`이 없으면 전송하지
   않는다. **2026-12-22 이전 코드에서는 켜지 않는다.** 로그인 오류 시 포털 비밀번호와
   세션 토큰이 요청 정보로 전송된다. 이후 코드는 오류 종류, SQL 문, 호출 위치, 라우트와

@@ -74,11 +74,11 @@ async function main() {
         <td>학적상태</td><td>재학</td>${genderRow}
       </tr></tbody></table></div></div>${" ".repeat(1300)}`);
   };
-  const login = () =>
+  const login = (consent: object = { agreedToPrivacy: true }) =>
     authRoutes.request("/auth/hongik", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, pw: "fixture" }),
+      body: JSON.stringify({ id, pw: "fixture", ...consent }),
     });
   try {
     for (birth of ["", String(year - 20), `${year - 18}-01-01`]) {
@@ -89,14 +89,24 @@ async function main() {
       );
     }
     birth = `${year - 19}-01-01`;
+    // Without consent the portal must not even be contacted.
+    const eligibleFetch = globalThis.fetch;
+    globalThis.fetch = async () => assert.fail("portal contacted without consent");
+    for (const consent of [{}, { agreedToPrivacy: false }])
+      assert.equal((await login(consent)).status, 400);
+    globalThis.fetch = eligibleFetch;
+    const consentedAt = async () =>
+      (await db.select({ at: users.privacyAgreedAt }).from(users).where(fixture))[0]?.at;
     const created = await login();
+    const firstConsent = await consentedAt();
+    assert.ok(firstConsent);
     assert.equal(created.status, 201);
     const loginResponse = httpResponseSchema(hongikLoginResponseSchema);
     const raw = await created.json();
     const { data } = loginResponse.parse(raw);
     assert.equal(data.user.age, 19);
     assert.equal(data.user.gender, false);
-    assert.ok(!JSON.stringify(raw).includes("ageVerifiedAt"));
+    assert.ok(!/ageVerifiedAt|privacyAgreedAt/.test(JSON.stringify(raw)));
     assert.equal(JSON.stringify(raw).match(/"session":/g)?.length, 1);
     assert.ok(!JSON.stringify(raw).includes(birth));
     const registerDevice = () =>
@@ -117,6 +127,7 @@ async function main() {
     genderRow = "<td>성별</td><td>남성</td>";
     const reverified = await login();
     assert.equal(reverified.status, 200);
+    assert.deepEqual(await consentedAt(), firstConsent);
     assert.equal(await deviceCount(), 0);
     const refreshed = loginResponse.parse(await reverified.json());
     // Signing in again must not undo an operator's gender correction.
