@@ -11,14 +11,13 @@ import { SwitchKnob } from "@/components/ui/glass";
  */
 
 const sectionCardCss = css({
-  borderRadius: "18px",
+  borderRadius: "vessel",
   background: "var(--content-surface)",
-  border: "1px solid var(--content-border)",
   boxShadow: "var(--content-shadow)",
   overflow: "hidden",
   "& > * + *": {
     borderTop: "1px solid",
-    borderTopColor: "rgba(17,17,15,.1)",
+    borderTopColor: "surface.hairline",
   },
 });
 
@@ -37,11 +36,9 @@ export function SettingsSection({
     >
       <h2
         className={css({
-          paddingX: "4",
-          color: "ink.500",
-          fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Pretendard Variable', sans-serif",
-          fontSize: "13px",
+          paddingX: "2",
+          color: "ink.900",
+          fontSize: "16px",
           fontWeight: "semibold",
           letterSpacing: "-0.01em",
         })}
@@ -78,11 +75,9 @@ const rowCss = css({
   background: "transparent",
   border: "none",
   cursor: "pointer",
-  fontFamily:
-    "-apple-system, BlinkMacSystemFont, 'Pretendard Variable', sans-serif",
   WebkitTapHighlightColor: "transparent",
   transition: "background 100ms ease, opacity 100ms ease",
-  _active: { background: "rgba(17,17,15,.055)" },
+  _active: { background: "rgba(15,23,42,.055)" },
   _disabled: { cursor: "not-allowed", opacity: 0.55 },
 });
 
@@ -145,7 +140,7 @@ function Chevron() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className={css({ flexShrink: 0, color: "rgba(104,99,91,.56)" })}
+      className={css({ flexShrink: 0, color: "ink.400" })}
     >
       <path d="m9 6 6 6-6 6" />
     </svg>

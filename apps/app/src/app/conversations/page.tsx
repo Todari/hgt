@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import type { Conversation } from "@hgt-client/contract";
 import { css } from "_panda/css";
 import { AppShell } from "@/components/shell/AppShell";
-import { Ambient } from "@/components/ui/Ambient";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { GlassButton } from "@/components/ui/glass";
 import { OfflineBanner } from "@/components/ui/status";
 import { api, ApiError, connectRealtime } from "@/lib/api";
 import { getSession } from "@/lib/session";
@@ -31,8 +32,6 @@ function formatListTime(iso: string): string {
 
 const listCardCss = css({
   background: "var(--content-surface)",
-  border: "1px solid",
-  borderColor: "surface.hairline",
   borderRadius: "liquid",
   boxShadow: "var(--content-shadow)",
   overflow: "hidden",
@@ -71,11 +70,10 @@ function ConversationRow({ conversation }: { conversation: Conversation }) {
           height: "48px",
           flexShrink: 0,
           borderRadius: "50%",
-          color: "ink.950",
+          color: "primary.700",
           fontSize: "lg",
-          fontWeight: "black",
-          background: "rgba(84,130,242,.14)",
-          border: "1px solid rgba(84,130,242,.18)",
+          fontWeight: "semibold",
+          background: "primary.50",
         })}
       >
         {conversation.partner.name.slice(0, 1)}
@@ -235,8 +233,6 @@ function EmptyState() {
     <div
       className={css({
         background: "var(--content-surface)",
-        border: "1px solid",
-        borderColor: "surface.hairline",
         borderRadius: "liquid",
         boxShadow: "var(--content-shadow)",
         paddingX: "6",
@@ -256,9 +252,8 @@ function EmptyState() {
           width: "56px",
           height: "56px",
           borderRadius: "50%",
-          color: "ink.950",
-          background: "#fff3bd",
-          border: "1px solid rgba(218,167,22,.22)",
+          color: "primary.600",
+          background: "primary.50",
         })}
       >
         <svg
@@ -296,25 +291,9 @@ function EmptyState() {
           매주 월요일 저녁, 새로운 매칭과 함께 대화가 열려요.
         </p>
       </div>
-      <Link
-        href="/home"
-        className={css({
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "44px",
-          borderRadius: "14px",
-          paddingX: "5",
-          color: "white",
-          fontSize: "sm",
-          fontWeight: "black",
-          background: "primary.500",
-          border: "1px solid rgba(190,48,36,.18)",
-          boxShadow: "0 8px 20px rgba(255,79,63,.18)",
-        })}
-      >
+      <GlassButton href="/home" variant="secondary">
         홈에서 매칭 확인하기
-      </Link>
+      </GlassButton>
     </div>
   );
 }
@@ -422,125 +401,98 @@ export default function ConversationsPage() {
   }, [refetch, session]);
 
   return (
-    <>
-      <Ambient />
-      <AppShell
-        unreadDot={conversations.some(
-          (conversation) => conversation.unreadCount > 0,
-        )}
+    <AppShell
+      unreadDot={conversations.some(
+        (conversation) => conversation.unreadCount > 0,
+      )}
+    >
+      <div
+        className={css({
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          flexDirection: "column",
+          gap: "3",
+        })}
       >
-        <div
-          className={css({
-            position: "relative",
-            zIndex: 1,
-            display: "flex",
-            flexDirection: "column",
-            gap: "3",
-          })}
-        >
-          <header
+        <ScreenHeader>
+          대화
+          {!loading && conversations.length > 0 && (
+            <span className={css({ marginLeft: "1.5", color: "primary.700" })}>
+              {conversations.length}
+            </span>
+          )}
+        </ScreenHeader>
+
+        <OfflineBanner />
+
+        {error && (
+          <div
+            role="alert"
             className={css({
+              borderRadius: "18px",
+              border: "1px solid",
+              borderColor: "primary.200",
+              background: "primary.50",
+              paddingX: "4",
+              paddingY: "3",
               display: "flex",
-              alignItems: "baseline",
+              alignItems: "center",
               justifyContent: "space-between",
-              gap: "2",
-              minHeight: "44px",
-              paddingX: "1",
-              paddingTop: "2",
+              gap: "3",
             })}
           >
-            <h1
+            <p
               className={css({
-                color: "ink.950",
-                fontSize: "2xl",
-                fontWeight: "black",
+                color: "primary.900",
+                fontSize: "sm",
+                fontWeight: "bold",
+                lineHeight: "1.6",
               })}
             >
-              대화
-            </h1>
-            {!loading && conversations.length > 0 && (
-              <p
+              {error}
+            </p>
+            {session && (
+              <button
+                type="button"
+                onClick={() => void refetch(session)}
                 className={css({
-                  color: "ink.500",
-                  fontSize: "xs",
-                  fontWeight: "bold",
-                })}
-              >
-                {conversations.length}개의 대화
-              </p>
-            )}
-          </header>
-
-          <OfflineBanner />
-
-          {error && (
-            <div
-              role="alert"
-              className={css({
-                borderRadius: "18px",
-                border: "1px solid",
-                borderColor: "primary.200",
-                background: "primary.50",
-                paddingX: "4",
-                paddingY: "3",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "3",
-              })}
-            >
-              <p
-                className={css({
-                  color: "primary.900",
+                  flexShrink: 0,
+                  minHeight: "44px",
+                  paddingX: "3",
+                  color: "primary.700",
                   fontSize: "sm",
-                  fontWeight: "bold",
-                  lineHeight: "1.6",
+                  fontWeight: "black",
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
                 })}
               >
-                {error}
-              </p>
-              {session && (
-                <button
-                  type="button"
-                  onClick={() => void refetch(session)}
-                  className={css({
-                    flexShrink: 0,
-                    minHeight: "44px",
-                    paddingX: "3",
-                    color: "primary.700",
-                    fontSize: "sm",
-                    fontWeight: "black",
-                    background: "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                  })}
-                >
-                  다시 시도
-                </button>
-              )}
-            </div>
-          )}
+                다시 시도
+              </button>
+            )}
+          </div>
+        )}
 
-          {loading ? (
-            <div className={listCardCss}>
-              <SkeletonRow />
-              <SkeletonRow />
-              <SkeletonRow />
-            </div>
-          ) : conversations.length ? (
-            <div className={listCardCss}>
-              {conversations.map((conversation) => (
-                <ConversationRow
-                  key={conversation.id}
-                  conversation={conversation}
-                />
-              ))}
-            </div>
-          ) : (
-            !error && <EmptyState />
-          )}
-        </div>
-      </AppShell>
-    </>
+        {loading ? (
+          <div className={listCardCss}>
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+        ) : conversations.length ? (
+          <div className={listCardCss}>
+            {conversations.map((conversation) => (
+              <ConversationRow
+                key={conversation.id}
+                conversation={conversation}
+              />
+            ))}
+          </div>
+        ) : (
+          !error && <EmptyState />
+        )}
+      </div>
+    </AppShell>
   );
 }

@@ -7,24 +7,21 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { css, cx } from "_panda/css";
 
 type GlassTone = "default" | "quiet" | "strong";
-type GlassVariant = "solid" | "glass";
 
 const panelTone: Record<GlassTone, string> = {
   default: css({ background: "var(--content-surface)" }),
-  quiet: css({ background: "rgba(255,252,247,.76)" }),
-  strong: css({ background: "primary.500" }),
+  quiet: css({ background: "ink.50" }),
+  strong: css({ background: "primary.600", color: "white" }),
 };
 
 export function GlassPanel({
   children,
   className,
   tone = "default",
-  variant: _variant = "solid",
   interactive = false,
   ...props
 }: HTMLMotionProps<"section"> & {
   tone?: GlassTone;
-  variant?: GlassVariant;
   interactive?: boolean;
 }) {
   return (
@@ -34,9 +31,7 @@ export function GlassPanel({
           position: "relative",
           overflow: "hidden",
           borderRadius: "liquid",
-          padding: "5",
-          border: "1px solid",
-          borderColor: "surface.hairline",
+          padding: "4",
           boxShadow: "var(--content-shadow)",
         }),
         panelTone[tone],
@@ -66,12 +61,11 @@ export function GlassBadge({
           display: "inline-flex",
           alignItems: "center",
           width: "fit-content",
-          minHeight: "30px",
+          minHeight: "24px",
           borderRadius: "capsule",
           paddingX: "3",
-          color: "ink.950",
-          background: "#fff3bd",
-          border: "1px solid rgba(218,167,22,.22)",
+          color: "primary.700",
+          background: "primary.50",
           boxShadow: "none",
           fontSize: "xs",
           fontWeight: "black",
@@ -105,14 +99,15 @@ export function GlassButton({
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
-      minHeight: "52px",
-      borderRadius: "16px",
-      paddingX: "6",
+      minHeight: "48px",
+      borderRadius: "control",
+      paddingX: "4",
       paddingY: "2.5",
-      color: variant === "primary" ? "white" : "ink.950",
-      background: variant === "primary" ? "primary.500" : "surface.card",
-      fontWeight: "black",
-      whiteSpace: "nowrap",
+      color: variant === "primary" ? "white" : "primary.700",
+      background: variant === "primary" ? "primary.600" : "primary.50",
+      fontSize: "16px",
+      fontWeight: "semibold",
+      textAlign: "center",
       _disabled: { cursor: "not-allowed", opacity: 0.5 },
     }),
     className,
@@ -180,23 +175,22 @@ export function GlassTextField({
         className={cx(
           css({
             width: "100%",
-            minHeight: "50px",
-            borderRadius: "12px",
+            minHeight: "48px",
+            borderRadius: "control",
             paddingX: "4",
             color: "ink.950",
-            background: "rgba(255,255,255,.82)",
+            background: "ink.50",
             fontSize: "16px",
             fontWeight: "medium",
             appearance: "none",
             border: "1px solid",
-            borderColor: "surface.hairline",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,.9)",
+            borderColor: error ? "primary.600" : "transparent",
             _focusVisible: {
               outline: "none",
               borderColor: "primary.300",
               boxShadow: "0 0 0 3px rgba(255,79,63,.14)",
             },
-            _placeholder: { color: "ink.300" },
+            _placeholder: { color: "ink.500" },
           }),
           className,
         )}
@@ -207,6 +201,7 @@ export function GlassTextField({
       {(helper || error) && (
         <p
           id={`${fieldId}-note`}
+          role={error ? "alert" : undefined}
           className={css({
             color: error ? "primary.700" : "ink.500",
             fontSize: "xs",
@@ -264,20 +259,19 @@ export function GlassTextarea({
             borderRadius: "12px",
             padding: "4",
             color: "ink.950",
-            background: "rgba(255,255,255,.82)",
+            background: "ink.50",
             fontSize: "16px",
             fontWeight: "medium",
             resize: "vertical",
             appearance: "none",
             border: "1px solid",
-            borderColor: "surface.hairline",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,.9)",
+            borderColor: error ? "primary.600" : "transparent",
             _focusVisible: {
               outline: "none",
               borderColor: "primary.300",
               boxShadow: "0 0 0 3px rgba(255,79,63,.14)",
             },
-            _placeholder: { color: "ink.300" },
+            _placeholder: { color: "ink.500" },
           }),
           className,
         )}
@@ -317,11 +311,10 @@ export function GlassChip({
     minHeight: "44px",
     borderRadius: "capsule",
     paddingX: "4",
-    color: "ink.950",
-    background: selected ? "rgba(255,79,63,.13)" : "surface.card",
+    color: selected ? "primary.700" : "ink.700",
+    background: selected ? "primary.50" : "ink.50",
     border: "1px solid",
-    borderColor: selected ? "rgba(255,79,63,.4)" : "surface.hairline",
-    boxShadow: selected ? "0 5px 16px rgba(255,79,63,.1)" : "none",
+    borderColor: selected ? "primary.300" : "transparent",
     fontSize: "sm",
     fontWeight: "black",
     cursor: onClick ? "pointer" : "default",
@@ -350,11 +343,11 @@ export function SwitchKnob({ checked }: { checked: boolean }) {
         width: "51px",
         height: "31px",
         borderRadius: "capsule",
-        background: checked ? "primary.500" : "rgba(104,99,91,.22)",
+        background: checked ? "primary.500" : "rgba(86,101,122,.22)",
         border: "none",
         boxShadow: checked
           ? "inset 0 0 0 1px rgba(185,38,28,.1)"
-          : "inset 0 0 0 1px rgba(17,17,15,.06)",
+          : "inset 0 0 0 1px rgba(15,23,42,.06)",
         transition: "background 160ms ease, box-shadow 160ms ease",
         _before: {
           content: '""',
@@ -366,7 +359,7 @@ export function SwitchKnob({ checked }: { checked: boolean }) {
           borderRadius: "50%",
           background: "white",
           border: "none",
-          boxShadow: "0 1px 3px rgba(17,17,15,.24), 0 0 1px rgba(17,17,15,.18)",
+          boxShadow: "0 1px 3px rgba(15,23,42,.24), 0 0 1px rgba(15,23,42,.18)",
           transition: "left 160ms cubic-bezier(.2,.8,.2,1)",
         },
       })}
@@ -376,11 +369,13 @@ export function SwitchKnob({ checked }: { checked: boolean }) {
 
 export function GlassToggle({
   checked,
+  disabled,
   onChange,
   label,
   description,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
   label: string;
   description?: string;
@@ -389,6 +384,7 @@ export function GlassToggle({
     <button
       type="button"
       role="switch"
+      disabled={disabled}
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={css({
@@ -497,11 +493,10 @@ export function GlassMetric({
     <div
       className={css({
         minWidth: 0,
-        border: "1px solid rgba(218,167,22,.22)",
-        borderRadius: "14px",
+        borderRadius: "control",
         padding: "3",
-        background: "#ffd84d",
-        boxShadow: "0 6px 18px rgba(218,167,22,.1)",
+        background: "surface.card",
+        boxShadow: "cardSoft",
       })}
     >
       <p

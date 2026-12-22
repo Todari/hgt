@@ -71,6 +71,7 @@ export function NativeBridge() {
     const rootRoutes = new Set(["/home", "/signin", "/"]);
 
     void CapApp.addListener("backButton", ({ canGoBack }) => {
+      if (!window.dispatchEvent(new Event("hgt:back", { cancelable: true }))) return;
       if (canGoBack && !rootRoutes.has(pathname)) {
         router.back();
       } else {

@@ -3,7 +3,7 @@
 /**
  * Last-resort error boundary — replaces the root layout entirely, so
  * globals.css / Panda classes are NOT available here. Inline styles only,
- * mirroring the token values (surface.card, hairline, cardSoft, primary.600).
+ * mirroring the token values (surface.card, cardSoft, primary.600).
  */
 export default function GlobalError({
   reset,
@@ -16,15 +16,16 @@ export default function GlobalError({
       <body
         style={{
           margin: 0,
-          minHeight: "var(--hgt-page-height)",
+          boxSizing: "border-box",
+          minHeight: "100dvh",
           display: "grid",
           placeItems: "center",
           padding:
             "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
-          background: "#f7f3ea",
-          color: "#11110f",
-          fontFamily:
-            '"Pretendard Variable", ui-sans-serif, system-ui, -apple-system, sans-serif',
+          background:
+            "radial-gradient(ellipse at top left,#ffccbc,transparent 70%),radial-gradient(ellipse at top right,#fbd9e3,transparent 65%),#fff8f5",
+          color: "#0f172a",
+          fontFamily: "-apple-system, system-ui, sans-serif",
           wordBreak: "keep-all",
         }}
       >
@@ -34,13 +35,13 @@ export default function GlobalError({
             maxWidth: "420px",
             padding: "32px 24px",
             borderRadius: "20px",
-            background: "#fffef9",
-            border: "1px solid rgba(54,45,40,.11)",
-            boxShadow: "0 12px 34px rgba(73,48,38,.07)",
+            boxSizing: "border-box",
+            background: "#ffffff",
+            boxShadow: "0 4px 16px rgba(15,23,42,.045)",
             textAlign: "center",
           }}
         >
-          <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 900 }}>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700 }}>
             문제가 발생했어요
           </h1>
           <p
@@ -48,7 +49,7 @@ export default function GlobalError({
               margin: "12px 0 20px",
               fontSize: "14px",
               lineHeight: 1.7,
-              color: "#5e6f7a",
+              color: "#56657a",
             }}
           >
             앱을 다시 불러오면 해결될 수 있어요.
@@ -58,14 +59,14 @@ export default function GlobalError({
             onClick={reset}
             style={{
               width: "100%",
-              minHeight: "52px",
-              border: "1px solid rgba(190,48,36,.18)",
-              borderRadius: "16px",
-              background: "#ff4f3f",
+              minHeight: "48px",
+              border: "none",
+              borderRadius: "12px",
+              background: "#d93629",
               color: "white",
-              boxShadow: "0 10px 24px rgba(255,79,63,.2)",
+              fontFamily: "inherit",
               fontSize: "16px",
-              fontWeight: 900,
+              fontWeight: 700,
               cursor: "pointer",
             }}
           >

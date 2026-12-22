@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { PartnerUser } from "@hgt-client/contract";
 import { css, cx } from "_panda/css";
@@ -30,6 +30,38 @@ export function SafetySheet({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<"block" | "report" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function back(event: Event) {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      event.preventDefault();
+      if (busy) return;
+      if (mode === "report") {
+        setMode("menu");
+        setNotice(null);
+        panel.current?.focus({ preventScroll: true });
+      } else {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", back);
+    window.addEventListener("hgt:back", back);
+    return () => {
+      window.removeEventListener("keydown", back);
+      window.removeEventListener("hgt:back", back);
+    };
+  }, [open, mode, busy, onClose]);
 
   function reset() {
     setMode("menu");
@@ -98,6 +130,9 @@ export function SafetySheet({
             position: "fixed",
             inset: 0,
             zIndex: 100,
+            paddingTop: "env(safe-area-inset-top)",
+            paddingLeft: "env(safe-area-inset-left)",
+            paddingRight: "env(safe-area-inset-right)",
             display: "flex",
             flexDirection: "column",
             justifyContent: "flex-end",
@@ -110,6 +145,8 @@ export function SafetySheet({
           onClick={close}
         >
           <motion.div
+            ref={panel}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="안전 조치"
@@ -129,7 +166,10 @@ export function SafetySheet({
                 display: "flex",
                 flexDirection: "column",
                 gap: "3",
-                overflow: "hidden",
+                maxHeight: "100%",
+                overflowY: "auto",
+                overscrollBehavior: "contain",
+                "& > *": { flexShrink: 0 },
               }),
             )}
             initial={{ y: "100%" }}
@@ -343,6 +383,7 @@ export function SafetySheet({
                   onChange={(event) => setReason(event.target.value)}
                   maxLength={1000}
                   rows={4}
+                  aria-label="신고 사유"
                   placeholder="상황을 구체적으로 적어주세요."
                   className={css({
                     width: "100%",
@@ -359,7 +400,7 @@ export function SafetySheet({
                     _focusVisible: {
                       outline: "none",
                       borderColor: "primary.300",
-                      boxShadow: "0 0 0 3px rgba(255,107,95,.16)",
+                      boxShadow: "0 0 0 3px rgba(255,79,63,.16)",
                     },
                   })}
                 />
@@ -378,14 +419,14 @@ export function SafetySheet({
                 <button
                   type="button"
                   onClick={() => void onReport()}
-                  disabled={busy != null}
+                  disabled={busy != null || !reason.trim()}
                   className={css({
                     minHeight: "52px",
                     borderRadius: "16px",
                     color: "white",
                     fontSize: "sm",
                     fontWeight: "black",
-                    background: "primary.500",
+                    background: "primary.600",
                     boxShadow: "0 8px 20px rgba(255,79,63,.18)",
                     border: "1px solid rgba(190,48,36,.18)",
                     cursor: "pointer",

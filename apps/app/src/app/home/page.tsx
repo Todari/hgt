@@ -9,10 +9,9 @@ import type {
 } from "@hgt-client/contract";
 import { css } from "_panda/css";
 import { AppShell } from "@/components/shell/AppShell";
-import { Ambient } from "@/components/ui/Ambient";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { OfflineBanner } from "@/components/ui/status";
 import { ActivationChecklist } from "@/components/home/ActivationChecklist";
-import { GreetingHeader } from "@/components/home/GreetingHeader";
 import { HomePushPanel } from "@/components/home/HomePushPanel";
 import { MatchHeroCard } from "@/components/home/MatchHeroCard";
 import { MatchWaitingCard } from "@/components/home/MatchWaitingCard";
@@ -27,13 +26,13 @@ function TrustFooter() {
       className={css({
         color: "ink.500",
         fontSize: "12px",
-        fontWeight: "bold",
+        fontWeight: "medium",
         textAlign: "center",
         lineHeight: "1.7",
         paddingX: "4",
       })}
     >
-      모든 상대는 홍익대 포털 인증을 거친 재학·휴학·졸업 구성원이에요.
+      홍익대 포털로 인증한 만 19세 이상 구성원만 만날 수 있어요.
     </p>
   );
 }
@@ -74,12 +73,14 @@ export default function HomePage() {
       api.getMyMatch(activeSession),
       api.getConversations(activeSession),
     ]);
+    setError(null);
     setMe(profile);
     setMatch(matchData);
     setConversations(conversationList);
   }, []);
 
   useEffect(() => {
+    if (!loading) return;
     const activeSession = getSession();
     if (!activeSession) {
       router.replace("/signin");
@@ -104,7 +105,7 @@ export default function HomePage() {
     return () => {
       alive = false;
     };
-  }, [router, loadData]);
+  }, [router, loadData, loading]);
 
   // Realtime: a new match arrives mid-session → refetch so the hero card
   // re-keys (by roundId) and replays its reveal. Reconnects also refetch in
@@ -128,7 +129,6 @@ export default function HomePage() {
   // normal "finding your match" state, distinct from "never matched".
   const current = match?.current ?? null;
   const previous = match?.previous ?? null;
-  const everMatched = current != null || previous != null;
   // A fully-activated participant (so a never-matched-yet eligible user sees the
   // waiting card, not the activation checklist).
   const isEligible =
@@ -142,120 +142,125 @@ export default function HomePage() {
   const noMatchThisWeek = !current && (match?.thisWeekRevealed ?? false);
 
   return (
-    <>
-      <Ambient />
-      <div className={css({ position: "relative", zIndex: 1 })}>
-        <AppShell unreadDot={unreadDot}>
-          <div
-            className={css({
-              display: "flex",
-              flexDirection: "column",
-              gap: "5",
-            })}
-          >
-            {me && <GreetingHeader name={me.name} />}
+    <AppShell unreadDot={unreadDot}>
+      <div
+        className={css({
+          display: "flex",
+          flexDirection: "column",
+          gap: "3",
+        })}
+      >
+        <ScreenHeader>이번 주의 인연</ScreenHeader>
 
-            <OfflineBanner />
+        <OfflineBanner />
 
-            {loading ? (
-              <StatePanel>
-                <p
-                  className={css({
-                    color: "ink.500",
-                    fontSize: "sm",
-                    fontWeight: "bold",
-                  })}
-                >
-                  이번 주 인연을 불러오는 중이에요.
-                </p>
-              </StatePanel>
-            ) : error ? (
-              <StatePanel>
-                <div
-                  className={css({
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "3",
-                    alignItems: "center",
-                  })}
-                >
-                  <p
-                    className={css({
-                      color: "ink.700",
-                      fontSize: "sm",
-                      fontWeight: "bold",
-                      lineHeight: "1.7",
-                    })}
-                  >
-                    {error}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => router.refresh()}
-                    className={css({
-                      minHeight: "44px",
-                      paddingX: "5",
-                      borderRadius: "capsule",
-                      background: "primary.600",
-                      color: "white",
-                      fontSize: "sm",
-                      fontWeight: "black",
-                    })}
-                  >
-                    다시 시도
-                  </button>
-                </div>
-              </StatePanel>
-            ) : me && session ? (
+        {loading ? (
+          <StatePanel>
+            <p
+              className={css({
+                color: "ink.500",
+                fontSize: "sm",
+                fontWeight: "bold",
+              })}
+            >
+              이번 주 인연을 불러오는 중이에요.
+            </p>
+          </StatePanel>
+        ) : error ? (
+          <StatePanel>
+            <div
+              className={css({
+                display: "flex",
+                flexDirection: "column",
+                gap: "3",
+                alignItems: "center",
+              })}
+            >
+              <p
+                className={css({
+                  color: "ink.700",
+                  fontSize: "sm",
+                  fontWeight: "bold",
+                  lineHeight: "1.7",
+                })}
+              >
+                {error}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setError(null);
+                }}
+                className={css({
+                  minHeight: "44px",
+                  paddingX: "5",
+                  borderRadius: "capsule",
+                  background: "primary.600",
+                  color: "white",
+                  fontSize: "sm",
+                  fontWeight: "black",
+                })}
+              >
+                다시 시도
+              </button>
+            </div>
+          </StatePanel>
+        ) : me && session ? (
+          <>
+            {/* STATE A — this week's match is in. Hero reveal. */}
+            {current ? (
+              <MatchHeroCard
+                key={current.roundId}
+                match={current}
+                hasMessages={conversations.some(
+                  (item) =>
+                    item.id === current.conversationId &&
+                    item.lastMessage != null,
+                )}
+              />
+            ) : (
               <>
-                {/* STATE A — this week's match is in. Hero reveal. */}
-                {current ? (
-                  <MatchHeroCard key={current.roundId} match={current} />
-                ) : everMatched || isEligible ? (
-                  /* STATE B — waiting for this week (or "no match this week"
-                     after the reveal) + recap of last week. */
-                  <>
-                    <MatchWaitingCard noMatchThisWeek={noMatchThisWeek} />
-                    {previous && (
-                      <div
-                        className={css({
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "2",
-                        })}
-                      >
-                        <p
-                          className={css({
-                            color: "ink.500",
-                            fontSize: "xs",
-                            fontWeight: "black",
-                            paddingLeft: "1",
-                          })}
-                        >
-                          지난주의 인연
-                        </p>
-                        <PreviousMatchCard match={previous} />
-                      </div>
-                    )}
-                  </>
+                {isEligible ? (
+                  <MatchWaitingCard noMatchThisWeek={noMatchThisWeek} />
                 ) : (
-                  /* STATE C — never matched. Activation checklist. */
                   <ActivationChecklist
                     session={session}
                     me={me}
                     onProfileChange={setMe}
                   />
                 )}
-
-                {/* Native-only push opt-in — never on web. */}
-                {isNativePushAvailable() && <HomePushPanel session={session} />}
-
-                <TrustFooter />
+                {previous && (
+                  <div
+                    className={css({
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "2",
+                    })}
+                  >
+                    <p
+                      className={css({
+                        color: "ink.500",
+                        fontSize: "xs",
+                        fontWeight: "black",
+                        paddingLeft: "1",
+                      })}
+                    >
+                      이전에 만난 인연
+                    </p>
+                    <PreviousMatchCard match={previous} />
+                  </div>
+                )}
               </>
-            ) : null}
-          </div>
-        </AppShell>
+            )}
+
+            {/* Native-only push opt-in — never on web. */}
+            {isNativePushAvailable() && <HomePushPanel session={session} />}
+
+            <TrustFooter />
+          </>
+        ) : null}
       </div>
-    </>
+    </AppShell>
   );
 }

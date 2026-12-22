@@ -80,7 +80,7 @@ export function TabBar({ unreadDot = false }: { unreadDot?: boolean }) {
       : 0;
 
   useEffect(() => {
-    const nativeHandler = (
+    const tabs = (
       window as typeof window & {
         webkit?: {
           messageHandlers?: {
@@ -89,55 +89,41 @@ export function TabBar({ unreadDot = false }: { unreadDot?: boolean }) {
         };
       }
     ).webkit?.messageHandlers?.hgtNativeTabs;
+    if (!tabs) return;
 
-    nativeHandler?.postMessage({
-      visible: true,
-      activeIndex,
-      unread: unreadDot,
-    });
-  }, [activeIndex, unreadDot]);
-
-  useEffect(() => {
+    const show = () =>
+      tabs.postMessage({ visible: true, activeIndex, unread: unreadDot });
+    const hide = () => tabs.postMessage({ visible: false });
+    show();
+    // A full reload on session expiry skips React unmount.
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", show);
     return () => {
-      const nativeHandler = (
-        window as typeof window & {
-          webkit?: {
-            messageHandlers?: {
-              hgtNativeTabs?: { postMessage: (value: unknown) => void };
-            };
-          };
-        }
-      ).webkit?.messageHandlers?.hgtNativeTabs;
-      nativeHandler?.postMessage({ visible: false });
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", show);
+      hide();
     };
-  }, []);
+  }, [activeIndex, unreadDot]);
 
   return (
     <nav
       aria-label="주요 메뉴"
-      className={cx("hgt-web-tab-bar", css({
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 50,
-        paddingX: "3",
-        paddingTop: "2",
-        paddingBottom: "calc(env(safe-area-inset-bottom) + 8px)",
-        paddingLeft: "max(12px, env(safe-area-inset-left))",
-        paddingRight: "max(12px, env(safe-area-inset-right))",
-        pointerEvents: "none",
-        _before: {
-          content: '""',
-          position: "absolute",
+      className={cx(
+        "hgt-web-tab-bar",
+        css({
+          position: "fixed",
+          bottom: 0,
           left: 0,
           right: 0,
-          top: "-24px",
-          height: "34px",
+          zIndex: 50,
+          paddingX: "3",
+          paddingTop: "2",
+          paddingBottom: "calc(env(safe-area-inset-bottom) + 8px)",
+          paddingLeft: "calc(12px + env(safe-area-inset-left))",
+          paddingRight: "calc(12px + env(safe-area-inset-right))",
           pointerEvents: "none",
-          background: "linear-gradient(to bottom, transparent, rgba(246,240,228,.78))",
-        },
-      }))}
+        }),
+      )}
     >
       <div
         className={cx(
@@ -175,16 +161,7 @@ export function TabBar({ unreadDot = false }: { unreadDot?: boolean }) {
                 color: active ? "primary.600" : "ink.500",
                 // 30px outer radius - 4px shell padding = 26px.
                 borderRadius: "26px",
-                border: "1px solid",
-                borderColor: active ? "rgba(255,255,255,.82)" : "transparent",
-                background: active
-                  ? "linear-gradient(145deg, rgba(255,255,255,.72), rgba(255,79,63,.18))"
-                  : "transparent",
-                boxShadow: active
-                  ? "0 7px 18px rgba(217,54,41,.12), inset 0 1px 0 rgba(255,255,255,.86)"
-                  : "none",
-                fontFamily:
-                  "-apple-system, BlinkMacSystemFont, 'Pretendard Variable', sans-serif",
+                background: active ? "rgba(255,79,63,.11)" : "transparent",
                 WebkitTapHighlightColor: "transparent",
                 transition:
                   "color 160ms ease, opacity 120ms ease, background 180ms ease, transform 180ms cubic-bezier(.16,1,.3,1)",
@@ -261,7 +238,7 @@ export function AppShell({
           paddingTop: "3",
           paddingX: "4",
           // keep scrolled-to-bottom content clear of the fixed bar
-          paddingBottom: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom) + 28px)`,
+          paddingBottom: `calc(${TAB_BAR_HEIGHT}px + 28px)`,
         })}
       >
         {children}

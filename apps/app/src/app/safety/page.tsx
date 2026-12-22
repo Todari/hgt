@@ -2,10 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { css } from "_panda/css";
-import { AppShell } from "@/components/shell/AppShell";
-import { Ambient } from "@/components/ui/Ambient";
-
-const SUPPORT_EMAIL = "support@hgt.kr";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SUPPORT_EMAIL } from "@hgt-client/ui/brand";
+import { getSession } from "@/lib/session";
 
 const guideItems = [
   {
@@ -45,336 +44,143 @@ function ShieldIcon() {
   );
 }
 
+const card = css({
+  background: "surface.card",
+  boxShadow: "cardSoft",
+  borderRadius: "vessel",
+  padding: "5",
+});
+
+const body = css({
+  color: "ink.500",
+  fontSize: "sm",
+  lineHeight: "1.65",
+  marginTop: "1",
+});
+
 export default function SafetyPage() {
   const router = useRouter();
 
   return (
-    <>
-      <Ambient />
-      <AppShell>
-        <div
+    <main
+      className={css({
+        maxWidth: "480px",
+        marginX: "auto",
+        paddingX: "4",
+        paddingY: "3",
+        display: "flex",
+        flexDirection: "column",
+        gap: "3",
+      })}
+    >
+      <ScreenHeader
+        onBack={() =>
+          window.history.length > 1
+            ? router.back()
+            : router.replace(getSession() ? "/settings" : "/")
+        }
+      >
+        안전 가이드
+      </ScreenHeader>
+      <section className={card}>
+        <h2
           className={css({
-            position: "relative",
-            zIndex: 1,
             display: "flex",
-            flexDirection: "column",
-            gap: "5",
+            alignItems: "center",
+            gap: "2",
+            fontSize: "20px",
+            fontWeight: "bold",
+            lineHeight: "1.35",
           })}
         >
-          <header
-            className={css({
-              display: "flex",
-              alignItems: "center",
-              gap: "2",
-              minHeight: "44px",
-              paddingX: "1",
-              paddingTop: "2",
-            })}
-          >
-            <button
-              type="button"
-              aria-label="뒤로"
-              onClick={() => router.back()}
-              className={css({
-                display: "grid",
-                placeItems: "center",
-                width: "44px",
-                height: "44px",
-                marginLeft: "-10px",
-                flexShrink: 0,
-                borderRadius: "capsule",
-                color: "ink.700",
-                background: "transparent",
-                border: "none",
-                cursor: "pointer",
-                _active: { background: "rgba(10,17,24,.05)" },
-              })}
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="m15 6-6 6 6 6" />
-              </svg>
-            </button>
-            <h1
-              className={css({
-                color: "ink.950",
-                fontSize: "2xl",
-                fontWeight: "black",
-              })}
-            >
-              안전 가이드
-            </h1>
-          </header>
-
-          <section
-            className={css({
-              position: "relative",
-              overflow: "hidden",
-              borderRadius: "liquid",
-              padding: "5",
-              background: "rgba(84,130,242,.1)",
-              border: "1px solid rgba(84,130,242,.16)",
-              boxShadow: "var(--content-shadow)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "3",
-            })}
-          >
-            <span
-              aria-hidden
-              className={css({
-                display: "grid",
-                placeItems: "center",
-                width: "44px",
-                height: "44px",
-                borderRadius: "14px",
-                color: "white",
-                background: "primary.500",
-                border: "1px solid rgba(190,48,36,.18)",
-                boxShadow: "0 7px 18px rgba(255,79,63,.18)",
-              })}
-            >
-              <ShieldIcon />
-            </span>
-            <h2
-              className={css({
-                color: "ink.950",
-                fontSize: "xl",
-                fontWeight: "black",
-                lineHeight: "1.3",
-              })}
-            >
-              안전은 내 속도와 경계를 지키는 것부터예요.
-            </h2>
-            <p
-              className={css({
-                color: "ink.700",
-                fontSize: "sm",
-                lineHeight: "1.7",
-              })}
-            >
-              HGT는 홍익대 구성원 인증과 1:1 매칭을 제공하지만, 실제 만남에서는
-              본인의 속도와 경계를 가장 우선해 주세요.
-            </p>
-          </section>
-
-          <section
-            className={css({
-              display: "flex",
-              flexDirection: "column",
-              gap: "2",
-            })}
-          >
-            <h2
-              className={css({
-                paddingX: "4",
-                color: "ink.500",
-                fontSize: "xs",
-                fontWeight: "black",
-              })}
-            >
-              안전 수칙
-            </h2>
-            <div
-              className={css({
-                background: "var(--content-surface)",
-                border: "1px solid",
-                borderColor: "surface.hairline",
-                borderRadius: "liquid",
-                overflow: "hidden",
-                boxShadow: "var(--content-shadow)",
-                "& > * + *": {
-                  borderTop: "1px solid",
-                  borderTopColor: "surface.hairline",
-                },
-              })}
-            >
-              {guideItems.map((item, index) => (
-                <div
-                  key={item.title}
-                  className={css({
-                    display: "flex",
-                    gap: "3",
-                    paddingX: "4",
-                    paddingY: "4",
-                  })}
-                >
-                  <span
-                    aria-hidden
-                    className={css({
-                      display: "grid",
-                      placeItems: "center",
-                      width: "26px",
-                      height: "26px",
-                      flexShrink: 0,
-                      borderRadius: "50%",
-                      color: "ink.950",
-                      fontSize: "xs",
-                      fontWeight: "black",
-                      background: "#fff3bd",
-                      border: "1px solid rgba(218,167,22,.22)",
-                    })}
-                  >
-                    {index + 1}
-                  </span>
-                  <div className={css({ minWidth: 0 })}>
-                    <h3
-                      className={css({
-                        color: "ink.950",
-                        fontSize: "md",
-                        fontWeight: "bold",
-                        lineHeight: "1.4",
-                      })}
-                    >
-                      {item.title}
-                    </h3>
-                    <p
-                      className={css({
-                        marginTop: "1",
-                        color: "ink.500",
-                        fontSize: "sm",
-                        lineHeight: "1.65",
-                      })}
-                    >
-                      {item.body}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section
-            className={css({
-              display: "flex",
-              flexDirection: "column",
-              gap: "2",
-            })}
-          >
-            <h2
-              className={css({
-                paddingX: "4",
-                color: "ink.500",
-                fontSize: "xs",
-                fontWeight: "black",
-              })}
-            >
-              차단과 신고
-            </h2>
-            <div
-              className={css({
-                background: "var(--content-surface)",
-                border: "1px solid",
-                borderColor: "surface.hairline",
-                borderRadius: "liquid",
-                paddingX: "4",
-                paddingY: "4",
-                boxShadow: "var(--content-shadow)",
-              })}
-            >
-              <p
-                className={css({
-                  color: "ink.700",
-                  fontSize: "sm",
-                  lineHeight: "1.75",
-                })}
-              >
-                불편한 상대가 있다면 채팅방 오른쪽 위{" "}
-                <span
-                  className={css({ color: "ink.950", fontWeight: "black" })}
-                >
-                  ⋯ 메뉴
-                </span>
-                에서 바로 차단하거나 신고할 수 있어요. 차단하면 그 상대와의
-                대화와 매칭이 모두 멈추고, 신고 내용은 운영팀이 검토해 조치해요.
-              </p>
-            </div>
-          </section>
-
-          <section
-            className={css({
-              display: "flex",
-              flexDirection: "column",
-              gap: "2",
-            })}
-          >
-            <h2
-              className={css({
-                paddingX: "4",
-                color: "ink.500",
-                fontSize: "xs",
-                fontWeight: "black",
-              })}
-            >
-              도움이 필요하면
-            </h2>
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
+          <span className={css({ color: "primary.600", flexShrink: 0 })}>
+            <ShieldIcon />
+          </span>
+          안전하게 만나는 법
+        </h2>
+        <ol className={css({ marginTop: "1" })}>
+          {guideItems.map(({ title, body: detail }, index) => (
+            <li
+              key={title}
               className={css({
                 display: "flex",
-                alignItems: "center",
+                alignItems: "flex-start",
                 gap: "3",
-                minHeight: "56px",
-                paddingX: "4",
-                paddingY: "3",
-                background: "var(--content-surface)",
-                border: "1px solid",
+                paddingY: "4",
+                borderBottom: "1px solid",
                 borderColor: "surface.hairline",
-                borderRadius: "liquid",
-                boxShadow: "var(--content-shadow)",
-                transition: "background 120ms ease",
-                _active: { background: "rgba(10,17,24,.05)" },
+                _last: { borderBottom: "none", paddingBottom: "0" },
               })}
             >
-              <span className={css({ flex: 1, minWidth: 0 })}>
-                <span
-                  className={css({
-                    display: "block",
-                    color: "ink.950",
-                    fontSize: "md",
-                    fontWeight: "bold",
-                  })}
-                >
-                  운영팀에 문의하기
-                </span>
-                <span
-                  className={css({
-                    display: "block",
-                    marginTop: "0.5",
-                    color: "ink.500",
-                    fontSize: "xs",
-                  })}
-                >
-                  {SUPPORT_EMAIL}
-                </span>
-              </span>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+              <span
                 aria-hidden
-                className={css({ flexShrink: 0, color: "ink.300" })}
+                className={css({
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: "50%",
+                  color: "primary.700",
+                  background: "primary.50",
+                  width: "24px",
+                  height: "24px",
+                  flexShrink: 0,
+                  fontSize: "xs",
+                  fontWeight: "bold",
+                })}
               >
-                <path d="M7 17 17 7M9 7h8v8" />
-              </svg>
-            </a>
-          </section>
-        </div>
-      </AppShell>
-    </>
+                {index + 1}
+              </span>
+              <div>
+                <h3 className={css({ fontSize: "15px", fontWeight: "bold" })}>
+                  {title}
+                </h3>
+                <p className={body}>{detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className={card}>
+        <h2 className={css({ fontSize: "lg", fontWeight: "bold" })}>
+          차단과 신고
+        </h2>
+        <p className={body}>
+          대화방 오른쪽 위의 더보기(···)를 누르고 ‘차단하기’ 또는 ‘신고하기’를
+          선택하세요. 차단하면 상대와의 대화와 매칭이 중단돼요. 신고 내용은
+          운영자가 확인해요.
+        </p>
+        <a
+          href={`mailto:${SUPPORT_EMAIL}`}
+          className={css({
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            gap: "2",
+            minHeight: "48px",
+            marginTop: "4",
+            background: "primary.50",
+            color: "primary.700",
+            borderRadius: "control",
+            fontWeight: "bold",
+            fontSize: "sm",
+            _active: { background: "primary.100" },
+          })}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+          {SUPPORT_EMAIL}
+        </a>
+      </section>
+    </main>
   );
 }

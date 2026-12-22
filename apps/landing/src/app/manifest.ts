@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "검증된 홍익대 구성원과 매주 한 번 만나는 키워드 기반 1:1 매칭 서비스.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f6f0e4",
-    theme_color: "#ff4f3f",
+    background_color: "#fff8f5",
+    theme_color: "#fff8f5",
     lang: "ko-KR",
     icons: [
       {

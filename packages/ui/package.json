@@ -4,6 +4,8 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./brand": "./src/brand.tsx",
+    "./brand.css": "./src/brand.css",
     "./button": "./src/button.tsx",
     "./card": "./src/card.tsx",
     "./code": "./src/code.tsx"

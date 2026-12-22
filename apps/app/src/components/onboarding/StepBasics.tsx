@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Property } from "@hgt-client/contract";
+import { MIN_MEMBER_AGE, type Property } from "@hgt-client/contract";
 import { css } from "_panda/css";
 import { SwitchKnob } from "@/components/ui/glass";
 import { FieldHeader, Pill, PillRow, StepCard } from "./primitives";
-
-const BRAND_RED = "#ff4f3f";
 
 /**
  * MBTI is four binary axes, so pick one letter per axis instead of choosing from
@@ -95,9 +93,9 @@ function MbtiPicker({
                 fontWeight: "black",
                 letterSpacing: "0.04em",
                 color: "white",
-                background: BRAND_RED,
+                background: "primary.600",
                 border: "1px solid",
-                borderColor: "rgba(190,48,36,.18)",
+                borderColor: "primary.600",
               })}
             >
               {selectedType}
@@ -134,7 +132,7 @@ function MbtiPicker({
                 gap: "1.5",
                 padding: "1",
                 borderRadius: "16px",
-                background: "rgba(10,17,24,.05)",
+                background: "ink.50",
               })}
             >
               {[axis.left, axis.right].map((opt) => {
@@ -156,12 +154,10 @@ function MbtiPicker({
                       fontWeight: "bold",
                       cursor: "pointer",
                       color: "ink.950",
-                      background: on ? "rgba(255,79,63,.13)" : "surface.card",
+                      background: on ? "primary.50" : "surface.card",
                       border: "1px solid",
-                      borderColor: on
-                        ? "rgba(255,79,63,.4)"
-                        : "surface.hairline",
-                      boxShadow: on ? "0 5px 16px rgba(255,79,63,.1)" : "none",
+                      borderColor: on ? "primary.300" : "surface.hairline",
+
                       transition: "background 140ms ease, color 140ms ease",
                       _active: { transform: "scale(0.97)" },
                     })}
@@ -299,14 +295,15 @@ function PropertyPicker({
             paddingX: "3.5",
             borderRadius: "14px",
             color: selectedId ? "ink.950" : "ink.500",
-            background: "rgba(255,252,247,.82)",
-            border: "1px solid rgba(54,45,40,.14)",
+            background: "ink.50",
+            border: "1px solid",
+            borderColor: "surface.hairline",
             fontSize: "16px",
             fontWeight: "bold",
             _focusVisible: {
               outline: "none",
               borderColor: "primary.400",
-              boxShadow: "0 0 0 3px rgba(255,107,95,.14)",
+              boxShadow: "0 0 0 3px rgba(255,79,63,.14)",
             },
           })}
         >
@@ -352,7 +349,7 @@ const ageInputCss = css({
   _focusVisible: {
     outline: "none",
     borderColor: "primary.400",
-    boxShadow: "0 0 0 3px rgba(255,107,95,.14)",
+    boxShadow: "0 0 0 3px rgba(255,79,63,.14)",
   },
 });
 
@@ -445,7 +442,7 @@ export function StepBasics({
                   lineHeight: "1.6",
                   padding: "3",
                   borderRadius: "12px",
-                  background: "rgba(10,17,24,.04)",
+                  background: "ink.50",
                 })}
               >
                 종교는 민감정보라, 첫 단계의 ‘민감정보 처리 동의’를 선택하셔야
@@ -544,7 +541,7 @@ export function StepBasics({
                 _focusVisible: {
                   outline: "none",
                   borderColor: "primary.400",
-                  boxShadow: "0 0 0 3px rgba(255,107,95,.14)",
+                  boxShadow: "0 0 0 3px rgba(255,79,63,.14)",
                 },
               })}
             />
@@ -559,7 +556,7 @@ export function StepBasics({
           >
             <FieldHeader
               title="원하는 나이 범위"
-              helper="18세부터 99세까지 입력할 수 있어요. 비워두면 제한 없이 매칭돼요."
+              helper={`만 ${MIN_MEMBER_AGE}~99세 범위에서 선택해요. 매칭 시 선호하는 나이대를 우선 고려해요.`}
             />
             <div
               className={css({

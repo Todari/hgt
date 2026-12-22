@@ -20,7 +20,7 @@ export function PushBootstrap() {
     // opted in, without prompting users who never enabled notifications.
     const session = getSession();
     if (session && getStoredPushToken()) {
-      void enablePush(session);
+      void enablePush(session).catch(() => false);
     }
   }, [router]);
 

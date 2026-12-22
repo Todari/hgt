@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { GlassButton } from "@/components/ui/glass";
 import { motion } from "framer-motion";
 import type { MatchResult } from "@hgt-client/contract";
 import { css } from "_panda/css";
@@ -12,8 +12,6 @@ import { formatWeekLabel } from "@/lib/format";
  */
 const CATEGORY_ORDER = ["성격", "취미", "관심사", "라이프스타일", "가치관"];
 
-const MATCH_RED = "#ff4f3f";
-
 function orderedCategories(
   byCategory: Record<string, string[]>,
 ): [string, string[]][] {
@@ -24,82 +22,13 @@ function orderedCategories(
   return [...known, ...extra].map((c) => [c, byCategory[c] ?? []]);
 }
 
-function VerifiedBadge() {
-  return (
-    <span
-      className={css({
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "1",
-        minHeight: "28px",
-        borderRadius: "capsule",
-        paddingX: "2.5",
-        background: "rgba(84,130,242,.14)",
-        border: "1px solid rgba(84,130,242,.18)",
-        color: "ink.950",
-        fontSize: "xs",
-        fontWeight: "bold",
-      })}
-    >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path
-          d="M12 2.5 4.5 5.6v5.2c0 4.8 3.2 9.2 7.5 10.7 4.3-1.5 7.5-5.9 7.5-10.7V5.6L12 2.5Z"
-          fill="#d0463c"
-        />
-        <path
-          d="m8.6 12 2.3 2.3 4.5-4.5"
-          stroke="white"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      학교 인증
-    </span>
-  );
-}
-
-function KeywordChip({ value, shared }: { value: string; shared: boolean }) {
-  return (
-    <span
-      className={css(
-        {
-          display: "inline-flex",
-          alignItems: "center",
-          minHeight: "32px",
-          borderRadius: "capsule",
-          paddingX: "3",
-          fontSize: "13px",
-          fontWeight: "bold",
-          lineHeight: "1",
-        },
-        shared
-          ? {
-              color: "ink.950",
-              background: "#fff3bd",
-              border: "1px solid rgba(218,167,22,.22)",
-              boxShadow: "none",
-            }
-          : {
-              color: "ink.700",
-              background: "surface.card",
-              border: "1px solid",
-              borderColor: "surface.hairline",
-            },
-      )}
-    >
-      {shared ? `✨ ${value}` : value}
-    </span>
-  );
-}
-
-/**
- * The weekly reveal: this week's matched partner. Keyed by `roundId` at the
- * call site so a fresh match (realtime `match` event → refetch) re-mounts and
- * replays the entrance — scale/fade only, reduced-motion safe via the global
- * MotionConfig.
- */
-export function MatchHeroCard({ match }: { match: MatchResult }) {
+export function MatchHeroCard({
+  match,
+  hasMessages,
+}: {
+  match: MatchResult;
+  hasMessages: boolean;
+}) {
   const { partner } = match;
   const shared = new Set(match.sharedKeywords);
   const categories = orderedCategories(partner.partnerKeywords);
@@ -117,251 +46,214 @@ export function MatchHeroCard({ match }: { match: MatchResult }) {
 
   return (
     <motion.section
-      initial={{ opacity: 0, scale: 0.95, y: 14 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ type: "spring", duration: 0.65, bounce: 0.16 }}
-      aria-label="이번 주의 인연"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24 }}
+      aria-label="이번 주 매칭 프로필"
       className={css({
-        position: "relative",
-        overflow: "hidden",
-        borderRadius: "liquid",
-        padding: "5",
-        background: "var(--content-surface)",
-        border: "1px solid",
-        borderColor: "surface.hairline",
-        boxShadow: "var(--content-shadow)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "4",
+        padding: "4",
+        borderRadius: "vessel",
+        background: "surface.card",
+        boxShadow: "cardSoft",
       })}
     >
-      <div
-        aria-hidden
-        className={css({
-          position: "absolute",
-          top: 0,
-          right: 0,
-          left: 0,
-          height: "5px",
-          background: "primary.500",
-          pointerEvents: "none",
-        })}
-      />
-
-      <div
-        className={css({
-          position: "relative",
-          zIndex: 1,
-          display: "flex",
-          flexDirection: "column",
-          gap: "4",
-        })}
-      >
+      <div>
         <div
           className={css({
             display: "flex",
             alignItems: "center",
+            justifyContent: "space-between",
             gap: "2",
-            flexWrap: "wrap",
           })}
         >
+          <p
+            className={css({
+              color: "ink.500",
+              fontSize: "13px",
+              fontWeight: "semibold",
+            })}
+          >
+            {formatWeekLabel(match.weekStart)}
+          </p>
           <span
             className={css({
               display: "inline-flex",
               alignItems: "center",
-              minHeight: "28px",
-              borderRadius: "capsule",
-              paddingX: "3",
-              background: "primary.500",
-              color: "ink.950",
-              border: "1px solid rgba(190,48,36,.18)",
-              fontSize: "xs",
-              fontWeight: "black",
+              gap: "1",
+              color: "primary.700",
+              fontSize: "13px",
+              fontWeight: "semibold",
             })}
           >
-            {formatWeekLabel(match.weekStart)}의 인연
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM8.5 11.5 11 14l4.5-5" />
+            </svg>
+            학교 인증
           </span>
-          <VerifiedBadge />
         </div>
-
-        <div
+        <h2
           className={css({
-            display: "flex",
-            flexDirection: "column",
-            gap: "1",
+            marginTop: "3",
+            fontSize: "24px",
+            fontWeight: "bold",
           })}
         >
-          <h2
-            className={css({
-              color: "ink.950",
-              fontSize: "28px",
-              fontWeight: "black",
-              lineHeight: "1.25",
-            })}
-          >
-            {partner.name}
-          </h2>
+          {partner.name}
+        </h2>
+        <p className={css({ marginTop: "0.5", color: "ink.700" })}>
+          {partner.major} · {partner.age}세
+        </p>
+        {propertyMeta && (
           <p
             className={css({
+              marginTop: "1",
               color: "ink.500",
-              fontSize: "sm",
-              fontWeight: "bold",
+              fontSize: "14px",
             })}
           >
-            {partner.major} · {partner.age}세
+            {propertyMeta}
           </p>
-          {propertyMeta && (
-            <p
-              className={css({
-                color: "ink.500",
-                fontSize: "xs",
-                lineHeight: "1.6",
-              })}
-            >
-              {propertyMeta}
-            </p>
-          )}
-        </div>
-
-        {partner.description && (
-          <blockquote
-            className={css({
-              margin: 0,
-              borderRadius: "14px",
-              padding: "4",
-              background: "rgba(54,185,128,.09)",
-              border: "1px solid rgba(54,185,128,.15)",
-            })}
-          >
-            <p
-              className={css({
-                color: "ink.700",
-                fontSize: "sm",
-                lineHeight: "1.7",
-                fontWeight: "medium",
-              })}
-            >
-              “{partner.description}”
-            </p>
-          </blockquote>
         )}
+      </div>
 
-        {categories.length > 0 && (
-          <div
+      {partner.description && (
+        <p
+          className={css({
+            borderRadius: "control",
+            background: "ink.50",
+            padding: "3.5",
+            color: "ink.700",
+            lineHeight: "1.65",
+            whiteSpace: "pre-wrap",
+          })}
+        >
+          {partner.description}
+        </p>
+      )}
+
+      {categories.length > 0 && (
+        <div
+          className={css({
+            borderTop: "1px solid",
+            borderColor: "surface.hairline",
+            paddingTop: "4",
+          })}
+        >
+          <h3 className={css({ fontSize: "16px", fontWeight: "semibold" })}>
+            {partner.name}님의 키워드
+          </h3>
+          <dl
             className={css({
-              display: "flex",
-              flexDirection: "column",
-              gap: "3",
+              display: "grid",
+              gridTemplateColumns: "auto 1fr",
+              gap: "2.5",
+              marginTop: "3",
             })}
           >
-            <div
-              className={css({
-                display: "flex",
-                alignItems: "baseline",
-                justifyContent: "space-between",
-                gap: "2",
-              })}
-            >
-              <p
-                className={css({
-                  color: "ink.500",
-                  fontSize: "xs",
-                  fontWeight: "black",
-                })}
-              >
-                {partner.name}님을 표현하는 키워드
-              </p>
-              {match.sharedKeywords.length > 0 && (
-                <p
-                  className={css({
-                    color: "primary.700",
-                    fontSize: "xs",
-                    fontWeight: "bold",
-                  })}
-                >
-                  ✨ 둘 다 골랐어요
-                </p>
-              )}
-            </div>
             {categories.map(([category, values]) => (
-              <div
-                key={category}
-                className={css({
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "1.5",
-                })}
-              >
-                <p
+              <div key={category} className={css({ display: "contents" })}>
+                <dt
                   className={css({
+                    fontSize: "13px",
+                    lineHeight: "32px",
                     color: "ink.500",
-                    fontSize: "11px",
-                    fontWeight: "bold",
-                    letterSpacing: "0.04em",
                   })}
                 >
                   {category}
-                </p>
-                <div
+                </dt>
+                <dd
                   className={css({
                     display: "flex",
                     flexWrap: "wrap",
                     gap: "1.5",
                   })}
                 >
-                  {values.map((value) => (
-                    <KeywordChip
-                      key={value}
-                      value={value}
-                      shared={shared.has(value)}
-                    />
-                  ))}
-                </div>
+                  {values.map((value) => {
+                    const common = shared.has(value);
+                    return (
+                      <span
+                        key={value}
+                        className={css({
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "1",
+                          minHeight: "32px",
+                          paddingX: "3",
+                          borderRadius: "capsule",
+                          background: common ? "primary.50" : "ink.50",
+                          color: common ? "primary.700" : "ink.700",
+                          fontWeight: common ? "semibold" : "medium",
+                          fontSize: "14px",
+                        })}
+                      >
+                        {common && (
+                          <svg
+                            role="img"
+                            aria-label="함께 고른 키워드"
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M12 21C8 18 2 13.5 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.5-6 10-10 13Z" />
+                          </svg>
+                        )}
+                        {value}
+                      </span>
+                    );
+                  })}
+                </dd>
               </div>
             ))}
-          </div>
-        )}
+          </dl>
+        </div>
+      )}
 
-        <div
-          className={css({
-            display: "flex",
-            flexDirection: "column",
-            gap: "2",
-          })}
-        >
-          <Link
-            href={chatHref}
+      <div className={css({ display: "grid", gap: "2", marginTop: "1" })}>
+        {match.sharedKeywords[0] && !hasMessages && (
+          <p
             className={css({
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "100%",
-              minHeight: "54px",
-              borderRadius: "16px",
-              color: "white",
-              fontSize: "md",
-              fontWeight: "black",
-              background: MATCH_RED,
-              border: "1px solid rgba(190,48,36,.18)",
-              boxShadow: "0 10px 24px rgba(255,79,63,.2)",
-              _active: {
-                transform: "scale(.985)",
-                boxShadow: "0 5px 14px rgba(255,79,63,.17)",
-              },
+              color: "ink.500",
+              fontSize: "13px",
+              textAlign: "center",
             })}
           >
-            대화 시작하기
-          </Link>
-          {match.sharedKeywords.length > 0 && (
-            <p
-              className={css({
-                color: "ink.500",
-                fontSize: "xs",
-                textAlign: "center",
-                lineHeight: "1.6",
-              })}
-            >
-              둘 다 고른 ‘{match.sharedKeywords[0]}’ 이야기로 시작해보면 어때요?
-            </p>
-          )}
-        </div>
+            둘 다 고른 ‘{match.sharedKeywords[0]}’ 이야기로 시작해 보세요.
+          </p>
+        )}
+        <GlassButton
+          href={chatHref}
+          className={css({ width: "100%", gap: "2" })}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M21 11c0 5-4 8-9 8-1 0-2 0-3-.4L4 21l1-5c-1.3-1.4-2-3-2-5 0-4.6 4-8 9-8s9 3.4 9 8Z" />
+            <path d="M8 11h.1m3.9 0h.1m3.9 0h.1" strokeWidth="2.5" />
+          </svg>
+          {hasMessages ? "대화 이어가기" : "대화 시작하기"}
+        </GlassButton>
       </div>
     </motion.section>
   );

@@ -1,20 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { css } from "_panda/css";
-import { hongikLoginSchema } from "@hgt-client/contract";
-import { Ambient } from "@/components/ui/Ambient";
-import { GlassButton, GlassTextField } from "@/components/ui/glass";
+import { hongikLoginSchema, MIN_MEMBER_AGE } from "@hgt-client/contract";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { GlassButton, GlassPanel, GlassTextField } from "@/components/ui/glass";
 import { api, ApiError } from "@/lib/api";
 import { getPostAuthRoute } from "@/lib/release";
-import { setSession } from "@/lib/session";
+import { getSession, setSession } from "@/lib/session";
+import { AccountSection } from "@/components/settings/AccountSection";
 
-const trustPoints = [
-  "포털 인증을 통과한 홍익대 구성원만 이용해요.",
-  "비밀번호는 저장하지 않고 인증에만 사용해요.",
-];
+const policyLink = css({
+  display: "inline-flex",
+  alignItems: "center",
+  minHeight: "44px",
+  textDecoration: "underline",
+  textUnderlineOffset: "3px",
+  color: "ink.700",
+  fontSize: "13px",
+});
 
 export default function SignInPage() {
   const router = useRouter();
@@ -22,6 +28,11 @@ export default function SignInPage() {
   const [pw, setPw] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [previousSession, setPreviousSession] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPreviousSession(getSession());
+  }, []);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -37,6 +48,11 @@ export default function SignInPage() {
     try {
       const response = await api.hongikLogin(parsed.data);
       setSession(response.session);
+      // A different account can take over this device during re-verification.
+      // Same-account login has already revoked the previous session.
+      if (previousSession && previousSession !== response.session) {
+        void api.logout(previousSession).catch(() => {});
+      }
       setPw("");
       router.replace(getPostAuthRoute(response.user?.termsAgreedAt));
     } catch (err) {
@@ -50,225 +66,138 @@ export default function SignInPage() {
   }
 
   return (
-    <>
-      <Ambient />
-      <main
-        className={css({
-          position: "relative",
-          zIndex: 1,
-          minHeight: "var(--hgt-page-height)",
-          width: "100%",
-          maxWidth: "480px",
-          marginX: "auto",
-          paddingX: "4",
-          paddingTop: "4",
-          paddingBottom: "8",
-          display: "flex",
-          flexDirection: "column",
-          gap: "6",
-        })}
+    <main
+      className={css({
+        minHeight: "var(--hgt-page-height)",
+        maxWidth: "480px",
+        marginX: "auto",
+        paddingX: "4",
+        paddingY: "3",
+      })}
+    >
+      <ScreenHeader
+        onBack={previousSession ? undefined : () => router.replace("/")}
       >
-        <header>
+        홍익대 인증
+      </ScreenHeader>
+      <div className={css({ marginY: "6", textAlign: "center" })}>
+        <svg
+          aria-hidden
+          width="64"
+          height="64"
+          viewBox="0 0 64 64"
+          fill="none"
+          className={css({ marginX: "auto", color: "primary.600" })}
+        >
+          <rect width="64" height="64" rx="20" fill="white" />
+          <path
+            d="M32 12 16 18v11c0 11 7 19 16 23 9-4 16-12 16-23V18L32 12Z"
+            fill="currentColor"
+            fillOpacity=".08"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="m25 31 5 5 10-11"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <h2
+          className={css({
+            marginTop: "4",
+            fontSize: "22px",
+            fontWeight: "bold",
+          })}
+        >
+          {previousSession
+            ? "학교 포털로 다시 인증해주세요"
+            : "학교 포털 계정으로 시작해요"}
+        </h2>
+        <p
+          className={css({
+            marginTop: "1",
+            color: "ink.700",
+            fontSize: "14px",
+          })}
+        >
+          만 {MIN_MEMBER_AGE}세 이상 홍익대 구성원만 이용할 수 있어요.
+        </p>
+      </div>
+
+      <GlassPanel>
+        <form
+          onSubmit={onSubmit}
+          className={css({ flexDirection: "column", gap: "4" })}
+        >
+          <GlassTextField
+            id="hongik-id"
+            label="학번"
+            value={id}
+            onChange={(event) => setId(event.target.value)}
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="text"
+            placeholder="B000000"
+            disabled={loading}
+          />
+          <GlassTextField
+            id="hongik-password"
+            label="포털 비밀번호"
+            type="password"
+            value={pw}
+            onChange={(event) => setPw(event.target.value)}
+            autoComplete="current-password"
+            enterKeyHint="go"
+            placeholder="포털 비밀번호"
+            disabled={loading}
+            error={error ?? undefined}
+          />
           <div
             className={css({
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: "6",
+              fontSize: "13px",
+              color: "ink.500",
+              lineHeight: "1.6",
             })}
           >
-            <Link
-              href="/"
-              aria-label="이전 화면"
-              className={css({
-                display: "grid",
-                placeItems: "center",
-                width: "44px",
-                height: "44px",
-                borderRadius: "50%",
-                color: "ink.950",
-                background: "surface.card",
-                border: "1px solid",
-                borderColor: "surface.hairline",
-                fontSize: "xl",
-                fontWeight: "black",
-              })}
-            >
-              ‹
-            </Link>
-            <span
-              className={css({
-                paddingX: "3",
-                paddingY: "1.5",
-                border: "1px solid rgba(84,130,242,.18)",
-                borderRadius: "capsule",
-                background: "rgba(84,130,242,.14)",
-                fontFamily: "monospace",
-                fontSize: "10px",
-                fontWeight: "black",
-                letterSpacing: "0.08em",
-              })}
-            >
-              HONGIK VERIFIED
-            </span>
+            <p>
+              웹 사전 등록과 앱 가입 시 학번, 이름, 학과, 학적 상태, 성별, 만
+              나이와 연령 확인 시각을 저장해요. 포털 비밀번호와 생년월일은
+              인증에만 쓰고 저장하지 않아요.
+            </p>
+            <div className={css({ display: "flex", gap: "4" })}>
+              <Link href="/privacy" className={policyLink}>
+                개인정보처리방침
+              </Link>
+              <Link href="/terms" className={policyLink}>
+                이용약관
+              </Link>
+            </div>
           </div>
+          <GlassButton type="submit" disabled={loading}>
+            {loading ? "인증하고 있어요" : "포털 인증하기"}
+          </GlassButton>
+        </form>
+      </GlassPanel>
+      {previousSession && (
+        <div className={css({ marginTop: "6" })}>
           <p
             className={css({
-              marginBottom: "2",
-              color: "primary.700",
-              fontFamily: "monospace",
-              fontSize: "xs",
-              fontWeight: "black",
-              letterSpacing: "0.08em",
-            })}
-          >
-            STEP 01 · VERIFY
-          </p>
-          <h1
-            className={css({
-              color: "ink.950",
-              fontSize: "34px",
-              fontWeight: "black",
-              lineHeight: "1.08",
-              letterSpacing: "-0.05em",
-            })}
-          >
-            같은 학교라는
-            <br />
-            신뢰부터 확인해요.
-          </h1>
-          <p
-            className={css({
-              marginTop: "3",
+              fontSize: "sm",
               color: "ink.700",
-              fontSize: "md",
-              lineHeight: "1.65",
+              marginBottom: "3",
             })}
           >
-            홍익대 포털 계정으로 재학·휴학·졸업 상태를 확인합니다.
+            재인증 전에도 기존 계정에서 로그아웃하거나 탈퇴할 수 있어요.
           </p>
-        </header>
-
-        <section
-          className={css({
-            position: "relative",
-            padding: "5",
-            border: "1px solid",
-            borderColor: "surface.hairline",
-            borderRadius: "18px",
-            background: "var(--content-surface)",
-            boxShadow: "var(--content-shadow)",
-          })}
-        >
-          <span
-            aria-hidden
-            className={css({
-              position: "absolute",
-              top: "-15px",
-              right: "18px",
-              paddingX: "2.5",
-              paddingY: "1",
-              border: "1px solid rgba(218,167,22,.22)",
-              borderRadius: "capsule",
-              background: "#fff3bd",
-              fontFamily: "monospace",
-              fontSize: "10px",
-              fontWeight: "black",
-            })}
-          >
-            HONGIK ONLY
-          </span>
-          <form
-            onSubmit={onSubmit}
-            className={css({
-              display: "flex",
-              flexDirection: "column",
-              gap: "4",
-            })}
-          >
-            <GlassTextField
-              id="hongik-id"
-              label="학번"
-              value={id}
-              onChange={(event) => setId(event.target.value)}
-              autoComplete="username"
-              inputMode="text"
-              placeholder="B000000"
-              disabled={loading}
-            />
-            <GlassTextField
-              id="hongik-password"
-              label="포털 비밀번호"
-              type="password"
-              value={pw}
-              onChange={(event) => setPw(event.target.value)}
-              autoComplete="current-password"
-              placeholder="비밀번호"
-              disabled={loading}
-              error={error ?? undefined}
-            />
-            <GlassButton
-              type="submit"
-              disabled={loading}
-              className={css({ width: "100%", marginTop: "1" })}
-            >
-              {loading ? "인증하는 중..." : "홍익대 포털 인증하기 →"}
-            </GlassButton>
-          </form>
-        </section>
-
-        <ul
-          className={css({
-            display: "flex",
-            flexDirection: "column",
-            gap: "2.5",
-            padding: 0,
-            listStyle: "none",
-          })}
-        >
-          {trustPoints.map((point, index) => (
-            <li
-              key={point}
-              className={css({
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "2.5",
-              })}
-            >
-              <span
-                aria-hidden
-                className={css({
-                  display: "grid",
-                  placeItems: "center",
-                  width: "24px",
-                  height: "24px",
-                  flexShrink: 0,
-                  border: "1px solid rgba(17,17,15,.07)",
-                  borderRadius: "8px",
-                  background:
-                    index === 0
-                      ? "rgba(84,130,242,.14)"
-                      : "rgba(54,185,128,.14)",
-                  fontSize: "xs",
-                  fontWeight: "black",
-                })}
-              >
-                ✓
-              </span>
-              <span
-                className={css({
-                  color: "ink.700",
-                  fontSize: "sm",
-                  fontWeight: "bold",
-                  lineHeight: "1.6",
-                })}
-              >
-                {point}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </main>
-    </>
+          <AccountSection session={previousSession} />
+        </div>
+      )}
+    </main>
   );
 }

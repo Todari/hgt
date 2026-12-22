@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { css } from "_panda/css";
+import { GlassButton } from "@/components/ui/glass";
 import { ChatRoom } from "@/components/chat/ChatRoom";
 
 /** UUID v4 shape — the only ids the API will accept (non-UUID → 404). */
@@ -86,24 +86,7 @@ function MissingConversation({ message }: { message: string }) {
             {message}
           </p>
         </div>
-        <Link
-          href="/conversations"
-          className={css({
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            minHeight: "48px",
-            borderRadius: "16px",
-            color: "white",
-            fontSize: "sm",
-            fontWeight: "black",
-            background: "primary.500",
-            border: "1px solid rgba(190,48,36,.18)",
-            boxShadow: "0 8px 20px rgba(255,79,63,.18)",
-          })}
-        >
-          목록으로
-        </Link>
+        <GlassButton href="/conversations">목록으로</GlassButton>
       </div>
     </main>
   );

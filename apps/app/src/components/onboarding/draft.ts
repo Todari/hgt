@@ -13,6 +13,7 @@ export type OnboardingDraft = {
   termsAccepted: boolean;
   privacyAccepted: boolean;
   sensitiveAccepted: boolean;
+  sensitiveConsentAt: string | null;
   selfKeywordIds: string[];
   idealKeywordIds: string[];
   heightId: string | null;

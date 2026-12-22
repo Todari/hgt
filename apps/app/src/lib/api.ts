@@ -12,9 +12,12 @@ import type {
   Message,
   BlockedUser,
   RegisterDeviceInput,
+  UnregisterDeviceInput,
   WsServerEvent,
 } from "@hgt-client/contract";
-import { SESSION_KEY } from "./session";
+import { AGE_RECHECK_REQUIRED } from "@hgt-client/contract";
+import { clearSession, getSession } from "./session";
+import { restartAtSignIn } from "./release";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 
@@ -27,12 +30,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Session is dead (401 / WS auth close): drop it and bounce to sign-in. */
-function handleSessionExpired(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(SESSION_KEY);
+/** Ignore stale responses after login. Legacy sessions can still log out or withdraw. */
+function handleAuthRejection(session: string, reason?: string): void {
+  if (typeof window === "undefined" || getSession() !== session) return;
+  if (reason !== AGE_RECHECK_REQUIRED) clearSession();
   if (!window.location.pathname.startsWith("/signin")) {
-    window.location.href = "/signin";
+    restartAtSignIn();
   }
 }
 
@@ -56,11 +59,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const json = (await res.json().catch(() => null)) as HttpResponse<T> | null;
 
   if (!res.ok || !json?.success) {
-    // Session expired/invalid → drop it and bounce to sign-in.
-    if (res.status === 401) handleSessionExpired();
-    const message =
-      (json?.data as { message?: string } | undefined)?.message ?? res.statusText;
-    throw new ApiError(message, res.status);
+    const error = json?.data as { message?: string; code?: string } | undefined;
+    if (res.status === 401 && opts.session) handleAuthRejection(opts.session, error?.code);
+    throw new ApiError(error?.message ?? res.statusText, res.status);
   }
   return json.data;
 }
@@ -69,7 +70,7 @@ export const api = {
   /** Verify a Hongik student via the portal and sign in. Returns a session + verified profile. */
   hongikLogin: (input: HongikLoginInput) =>
     request<HongikLoginResponse>("/auth/hongik", { method: "POST", body: input }),
-  /** Revoke the session server-side. Pass the FCM token to also unregister this device. */
+  /** End this session. The optional FCM token also supports older servers. */
   logout: (session: string, deviceToken?: string) =>
     request<LogoutResponse>("/auth/logout", {
       method: "POST",
@@ -121,6 +122,8 @@ export const api = {
   /** Register this device's push token. */
   registerDevice: (session: string, input: RegisterDeviceInput) =>
     request<{ registered: boolean }>("/me/devices", { method: "POST", session, body: input }),
+  unregisterDevice: (session: string, input: UnregisterDeviceInput) =>
+    request<{ removed: boolean }>("/me/devices", { method: "DELETE", session, body: input }),
   /** Mark a conversation's incoming messages as read. */
   markRead: (session: string, conversationId: string) =>
     request<{ read: boolean }>(`/conversations/${conversationId}/read`, { method: "POST", session }),
@@ -216,7 +219,7 @@ export function connectRealtime(
       // Auth rejection: the token is dead — reconnecting would loop forever.
       if (WS_AUTH_CLOSE_CODES.has(e.code)) {
         closed = true;
-        handleSessionExpired();
+        handleAuthRejection(session, e.reason);
         return;
       }
       // exponential backoff: 1s, 2s, 4s … capped at 30s

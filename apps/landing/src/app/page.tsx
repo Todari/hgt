@@ -1,5 +1,12 @@
+import { BrandMark, SUPPORT_EMAIL } from "@hgt-client/ui/brand";
+
 const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000/signin";
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://app.hgt.todari.dev/signin"
+    : "http://localhost:3000/signin");
+
+const appOrigin = new URL(APP_URL, "https://app.hgt.todari.dev").origin;
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -8,7 +15,7 @@ const structuredData = {
   alternateName: "홍익대 인증 키워드 매칭",
   url: "https://hgt.todari.dev",
   description:
-    "검증된 홍익대 구성원과 매주 한 번, 사진 대신 취향과 키워드로 만나는 1:1 매칭 서비스.",
+    "홍익대 구성원을 위한 사진 없는 1:1 소개팅. 매주 월요일 저녁 7시, 서로의 취향과 키워드로 만나요.",
   applicationCategory: "LifestyleApplication",
   operatingSystem: "Web",
   inLanguage: "ko-KR",
@@ -30,299 +37,219 @@ const structuredData = {
   ],
 };
 
-const problems = [
+const shield =
+  "M12 3 4 6v6c0 4.5 3.6 7.5 8 9 4.4-1.5 8-4.5 8-9V6L12 3Zm-3.5 9 2.5 2.5 5-5";
+const arrow = "M4 12h16m-7-7 7 7-7 7";
+
+const highlights = [
   {
-    number: "01",
-    old: "누구인지 알 수 없는 프로필",
-    next: "홍익대 포털 인증",
-    body: "재학·휴학·졸업 상태를 확인한 홍익대 구성원만 들어올 수 있어요. 같은 학교라는 최소한의 신뢰에서 시작합니다.",
-    color: "blue",
+    icon: shield,
+    title: "같은 학교에서 시작해요",
+    text: "홍익대 포털로 인증한 만 19세 이상 재학생, 휴학생, 졸업생만 만날 수 있어요. 학번은 상대에게 공개하지 않아요.",
   },
   {
-    number: "02",
-    old: "끝없이 넘기는 사람들",
-    next: "매주 새로운 한 사람",
-    body: "한 번에 수십 명을 보여주지 않아요. 매주 월요일 저녁 7시, 이번 주에 알아갈 단 한 사람을 소개합니다.",
-    color: "yellow",
+    icon: "M3 4a1 1 0 0 1 1-1h7l9.5 9.5a1.5 1.5 0 0 1 0 2.1l-5.9 5.9a1.5 1.5 0 0 1-2.1 0L3 11V4ZM7.5 7.5h.1",
+    title: "사진 없이 취향을 먼저 봐요",
+    text: "내가 고른 키워드가 프로필이 돼요. 주말에 뭘 하는지, 어떤 대화를 좋아하는지 소개해 보세요.",
   },
   {
-    number: "03",
-    old: "사진 한 장으로 내리는 판단",
-    next: "취향과 태도를 담은 키워드",
-    body: "겉모습보다 어떤 사람인지 먼저 볼 수 있도록, 나와 원하는 상대를 표현한 키워드로 연결합니다.",
-    color: "mint",
+    icon: "M7 3v4m10-4v4M3 10h18M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Zm2 10 2.5 2.5 5-5",
+    title: "한 번에 한 사람씩 알아가요",
+    text: "매주 월요일 저녁 7시, 서로의 조건과 키워드가 맞는 한 사람을 소개해요. 맞는 상대가 없는 주도 있어요.",
   },
-] as const;
+];
 
 const steps = [
   [
-    "VERIFY",
-    "홍익대 인증",
-    "포털 계정으로 학적을 확인해요. 비밀번호는 저장하지 않아요.",
+    "학교 인증하기",
+    "만 19세 이상이면 지금 홍익대 포털 계정으로 사전 등록할 수 있어요. 포털 비밀번호와 생년월일은 저장하지 않아요.",
   ],
   [
-    "KEYWORDS",
-    "키워드 선택",
-    "나를 표현하고, 원하는 상대를 설명하는 키워드를 골라요.",
+    "앱에서 프로필 완성하기",
+    "앱 출시 후 나를 표현하는 키워드와 원하는 상대의 키워드를 고르면 매칭에 참여할 수 있어요.",
   ],
   [
-    "MON 19:00",
-    "한 사람 공개",
-    "매주 월요일 저녁 7시, 이번 주의 인연을 확인해요.",
+    "월요일에 소개 확인하기",
+    "매칭이 성사되면 두 사람만의 대화방이 열려요. 프로필에서 하트가 붙은 공통 키워드로 첫인사를 건네보세요.",
   ],
-  [
-    "TALK",
-    "진지한 대화",
-    "함께 고른 키워드에서 시작해 한 사람을 천천히 알아가요.",
-  ],
-] as const;
+];
+
+function Icon({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.9"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+function RegistrationLink() {
+  return (
+    <a className="primary" href={APP_URL}>
+      홍익대 인증하고 사전 등록
+      <Icon path={arrow} />
+    </a>
+  );
+}
+
+function IntroductionPreview() {
+  return (
+    <figure className="preview">
+      <div className="preview-title">이번 주의 인연</div>
+      <div className="profile">
+        <div className="identity">
+          <strong>이서연</strong>
+          <span className="verified">
+            <Icon path={shield} /> 학교 인증
+          </span>
+        </div>
+        <p className="profile-detail">시각디자인과 · 23세</p>
+        <p className="quote">
+          주말엔 전시를 보거나 작은 영화관에 가요. 영화를 보고 한참 이야기
+          나누는 걸 좋아해요.
+        </p>
+        <div className="interests">
+          <strong>서연님의 키워드</strong>
+          <div className="tags">
+            <span>감성적인</span>
+            <span className="shared">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-label="공통 관심사"
+                role="img"
+              >
+                <path d="M12 21C7 17 2 13 2 8a5.5 5.5 0 0110-3 5.5 5.5 0 0110 3c0 5-5 9-10 13Z" />
+              </svg>
+              영화감상
+            </span>
+            <span>그림</span>
+          </div>
+        </div>
+      </div>
+      <div className="messages">
+        <p>저도 영화 좋아해요! 요즘 어떤 영화 보세요?</p>
+        <p>저는 요즘 독립 영화를 자주 봐요.</p>
+      </div>
+      <figcaption>프로필과 대화 예시</figcaption>
+    </figure>
+  );
+}
 
 export default function HomePage() {
   return (
-    <>
+    <div id="top">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
-      <main>
-      <header className="site-header">
+      <header className="topbar">
         <a className="brand" href="#top" aria-label="HGT 홈">
-          <span className="brand-mark">H</span>
-          <span>HGT</span>
+          <BrandMark width={48} />
+          HGT
         </a>
-        <nav className="site-nav" aria-label="페이지 메뉴">
-          <a href="#why">왜 HGT인가요</a>
+        <nav aria-label="서비스 소개">
+          <a href="#why">HGT 소개</a>
           <a href="#how">이용 방법</a>
+          <a href={appOrigin + "/safety"}>안전 가이드</a>
         </nav>
-        <a className="button button-small button-ink" href={APP_URL}>
-          시작하기 ↗
+        <a className="small-action" href={APP_URL}>
+          사전 등록 <Icon path={arrow} />
         </a>
       </header>
-
-      <section className="hero" id="top" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="eyebrow">
-            <span className="eyebrow-dot" />
-            HONGIK VERIFIED · 1:1 MATCH
-          </p>
-          <h1 id="hero-title">
-            이번 주에는,
-            <br />
-            <span className="marker">단 한 사람만.</span>
-          </h1>
-          <p className="hero-description">
-            검증된 홍익대 구성원과 매주 한 번.
-            <br />
-            사진 대신 취향과 키워드로 만나요.
-          </p>
-          <div className="hero-actions">
-            <a className="button button-primary" href={APP_URL}>
-              홍익대 인증하고 시작하기
-              <span aria-hidden="true">→</span>
-            </a>
-            <a className="text-link" href="#why">
-              우리가 다른 이유 ↓
-            </a>
+      <main>
+        <section className="hero" aria-labelledby="intro">
+          <div className="hero-copy">
+            <p className="eyebrow">
+              <Icon path={shield} /> 홍익대 키워드 소개팅
+            </p>
+            <h1 id="intro">
+              이번 주, 나와
+              <br />
+              통하는 <span>한 사람</span>
+            </h1>
+            <p className="description">
+              프로필 사진 없이, 서로의 취향을 담은 키워드로 만나요. 매주 월요일
+              저녁 7시, 홍익대에서 새로운 대화가 시작돼요.
+            </p>
+            <div className="actions">
+              <RegistrationLink />
+              <a className="how-link" href="#how">
+                이용 방법 <Icon path="m6 9 6 6 6-6" />
+              </a>
+            </div>
+            <p className="note">
+              만 19세부터 사전 등록할 수 있어요. 매칭은 앱 출시 후 시작해요.
+            </p>
           </div>
-          <ul className="hero-proof" aria-label="HGT 특징">
-            <li>✓ 홍익대 포털 인증</li>
-            <li>✓ 매주 1명 소개</li>
-            <li>✓ 프로필 사진 없음</li>
-          </ul>
-        </div>
-
-        <div className="ticket-stage" aria-label="HGT 매칭 티켓 예시">
-          <span className="sticker sticker-trust">VERIFIED!</span>
-          <span className="sticker sticker-one">ONLY ONE</span>
-          <article className="match-ticket">
-            <div className="ticket-top">
-              <div>
-                <p className="ticket-kicker">HGT WEEKLY MATCH</p>
-                <p className="ticket-number">NO. 07</p>
-              </div>
-              <span className="ticket-seal">H</span>
-            </div>
-            <div className="ticket-person">
-              <p>이번 주의 한 사람</p>
-              <strong>김홍익 님</strong>
-              <span>시각디자인과 · 24세</span>
-            </div>
-            <div className="keyword-cloud">
-              <span>#솔직한</span>
-              <span>#산책을좋아하는</span>
-              <span>#연락이잘되는</span>
-              <span>#천천히가까워지는</span>
-            </div>
-            <div className="ticket-bottom">
-              <div>
-                <small>REVEAL</small>
-                <strong>MON · 19:00</strong>
-              </div>
-              <span className="barcode" aria-hidden="true">
-                ||| || |||| | ||
-              </span>
-            </div>
-          </article>
-          <p className="stage-note">사진보다 먼저, 사람을 봅니다.</p>
-        </div>
-      </section>
-
-      <section className="manifesto" aria-label="HGT 선언">
-        <p>
-          소개팅 앱은 많지만,
-          <br />
-          <strong>믿고 한 사람을 알아갈 곳</strong>은 부족했습니다.
-        </p>
-        <span aria-hidden="true">↘</span>
-      </section>
-
-      <section
-        className="why section-shell"
-        id="why"
-        aria-labelledby="why-title"
-      >
-        <div className="section-heading">
-          <p className="section-index">01 / WHY HGT</p>
-          <h2 id="why-title">
-            만남의 시작부터
-            <br />
-            다시 설계했어요.
-          </h2>
-          <p>
-            더 많은 선택지가 더 좋은 만남을 만들지는 않았어요. HGT는 신뢰, 집중,
-            사람 자체라는 세 가지 기준에서 시작합니다.
-          </p>
-        </div>
-
-        <div className="problem-grid">
-          {problems.map((problem) => (
-            <article
-              className={`problem-card ${problem.color}`}
-              key={problem.number}
-            >
-              <div className="problem-number">{problem.number}</div>
-              <div className="comparison">
-                <p>
-                  <span>기존 앱</span>
-                  <del>{problem.old}</del>
-                </p>
-                <span className="comparison-arrow" aria-hidden="true">
-                  ↓
+          <IntroductionPreview />
+        </section>
+        <section id="why" aria-labelledby="why-title">
+          <h2 id="why-title">HGT에서는 이렇게 만나요</h2>
+          <div className="benefits">
+            {highlights.map(({ icon, title, text }) => (
+              <article key={title}>
+                <span className="badge">
+                  <Icon path={icon} />
                 </span>
-                <p>
-                  <span>HGT</span>
-                  <strong>{problem.next}</strong>
-                </p>
-              </div>
-              <p className="problem-body">{problem.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="no-photo" aria-labelledby="no-photo-title">
-        <div className="no-photo-copy">
-          <p className="section-index light">02 / NO PROFILE PHOTO</p>
-          <h2 id="no-photo-title">
-            사진은 빼고,
-            <br />
-            사람은 더 봅니다.
-          </h2>
-          <p>
-            어떤 모습인지보다 어떤 사람인지 먼저 알고 싶었어요. 생활 방식,
-            관심사, 대화의 온도와 관계를 대하는 태도가 한 사람의 프로필이
-            됩니다.
-          </p>
-        </div>
-        <div className="keyword-poster" aria-label="키워드로 표현한 프로필">
-          <span className="poster-label">THIS IS ME</span>
-          <strong>#다정한</strong>
-          <strong>#새로운맛집</strong>
-          <strong>#집에서도잘노는</strong>
-          <strong>#진지한관계</strong>
-          <p>이 키워드들이 한 사람을 소개합니다.</p>
-        </div>
-      </section>
-
-      <section
-        className="how section-shell"
-        id="how"
-        aria-labelledby="how-title"
-      >
-        <div className="section-heading horizontal">
-          <div>
-            <p className="section-index">03 / HOW IT WORKS</p>
-            <h2 id="how-title">월요일의 한 사람을 만나는 법.</h2>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </article>
+            ))}
           </div>
-          <p>가입부터 첫 대화까지, 복잡한 탐색과 경쟁은 없어요.</p>
-        </div>
-
-        <ol className="step-grid">
-          {steps.map(([label, title, body], index) => (
-            <li key={label}>
-              <div className="step-meta">
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <small>{label}</small>
-              </div>
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="trust section-shell" aria-labelledby="trust-title">
-        <div className="trust-stamp" aria-hidden="true">
-          SAFE
-          <br />
-          START
-        </div>
-        <div>
-          <p className="section-index">04 / TRUST &amp; SAFETY</p>
-          <h2 id="trust-title">설렘보다 먼저, 안전을 확인합니다.</h2>
-          <p>
-            포털 비밀번호는 저장하지 않고 인증에만 사용합니다. 불편한 상대는
-            언제든 차단·신고할 수 있고, 전화번호와 민감한 개인정보가 채팅에
-            노출되지 않도록 보호합니다.
-          </p>
-        </div>
-        <ul>
-          <li>포털 비밀번호 미저장</li>
-          <li>차단·신고 기능</li>
-          <li>개인정보 메시지 필터</li>
-        </ul>
-      </section>
-
-      <section className="final-cta" id="start" aria-labelledby="cta-title">
-        <p>MONDAY · 19:00</p>
-        <h2 id="cta-title">
-          다음 월요일의
-          <br />한 사람을 만나보세요.
-        </h2>
-        <a className="button button-ink button-large" href={APP_URL}>
-          홍익대 인증하고 시작하기 <span aria-hidden="true">↗</span>
-        </a>
-        <span className="cta-sticker" aria-hidden="true">
-          SEE YOU
-          <br />
-          MONDAY!
-        </span>
-      </section>
-
+        </section>
+        <section id="how" aria-labelledby="how-title">
+          <div>
+            <h2 id="how-title">인증부터 첫 대화까지</h2>
+            <p>
+              대화 중 불편한 일이 생기면 대화방의 더보기(···)에서 신고하거나
+              차단할 수 있어요.
+            </p>
+            <a className="safety-link" href={appOrigin + "/safety"}>
+              안전 가이드 보기 <Icon path={arrow} />
+            </a>
+          </div>
+          <ol>
+            {steps.map(([title, text], i) => (
+              <li key={title}>
+                <span aria-hidden>{i + 1}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section className="register" aria-labelledby="register-title">
+          <BrandMark width={88} />
+          <h2 id="register-title">나와 통하는 사람을 만날 준비가 됐나요?</h2>
+          <RegistrationLink />
+        </section>
+      </main>
       <footer>
         <a className="brand" href="#top">
-          <span className="brand-mark">H</span>
-          <span>HGT</span>
+          HGT
         </a>
-        <p>홍익대 인증 키워드 매칭</p>
         <div>
-          <a href="mailto:support@hgt.kr">문의</a>
-          <span>© 2026 HGT</span>
+          <a href={appOrigin + "/terms"}>이용약관</a>
+          <a href={appOrigin + "/privacy"}>개인정보처리방침</a>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </div>
       </footer>
-      </main>
-    </>
+    </div>
   );
 }

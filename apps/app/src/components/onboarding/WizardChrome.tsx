@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { css, cx } from "_panda/css";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { GlassButton } from "@/components/ui/glass";
 
 /**
  * Fullscreen onboarding wizard shell — its own progress header + sticky
@@ -60,10 +62,10 @@ function StepDots({
               aria-hidden
               className={css({
                 width: "100%",
-                height: "6px",
+                height: "4px",
                 borderRadius: "capsule",
                 background:
-                  active || done ? "primary.500" : "rgba(17,17,15,.12)",
+                  active || done ? "primary.500" : "rgba(15,23,42,.12)",
                 opacity: done && !active ? 0.78 : 1,
                 transition: "background 200ms ease, opacity 200ms ease",
               })}
@@ -107,80 +109,28 @@ export function WizardChrome({
         flexDirection: "column",
       })}
     >
-      <div className="mesh-field" aria-hidden />
-
-      {/* Progress header */}
-      <header
+      <div
         className={css({
-          position: "relative",
-          zIndex: 2,
           width: "100%",
           maxWidth: "480px",
           marginX: "auto",
           paddingX: "4",
-          paddingTop: "2",
-          display: "flex",
-          flexDirection: "column",
-          gap: "3",
+          paddingTop: "3",
         })}
       >
-        <div
-          className={css({
-            display: "flex",
-            alignItems: "center",
-            gap: "2",
-            minHeight: "32px",
-          })}
-        >
-          {onBack ? (
-            <button
-              type="button"
-              aria-label="이전 단계"
-              onClick={onBack}
-              className={css({
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "44px",
-                height: "44px",
-                marginLeft: "-10px",
-                borderRadius: "capsule",
-                color: "ink.700",
-                _active: { background: "rgba(10,17,24,.06)" },
-              })}
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="m15 6-6 6 6 6" />
-              </svg>
-            </button>
-          ) : (
-            <span className={css({ width: "44px" })} aria-hidden />
-          )}
-          <p
+        <ScreenHeader onBack={onBack ?? undefined}>
+          프로필 설정
+          <span
             className={css({
-              flex: 1,
-              textAlign: "center",
-              color: "ink.500",
-              fontSize: "xs",
-              fontWeight: "black",
-              letterSpacing: "0.02em",
+              marginLeft: "2",
+              fontWeight: "semibold",
+              color: "primary.700",
+              fontSize: "13px",
             })}
           >
             {current + 1} / {steps.length}
-          </p>
-          <span className={css({ width: "44px" })} aria-hidden />
-        </div>
-
+          </span>
+        </ScreenHeader>
         <StepDots
           steps={steps}
           current={current}
@@ -189,16 +139,16 @@ export function WizardChrome({
         />
 
         <div className={css({ marginTop: "1" })}>
-          <h1
+          <h2
             className={css({
               color: "ink.950",
-              fontSize: "2xl",
+              fontSize: "22px",
               fontWeight: "black",
               lineHeight: "1.2",
             })}
           >
             {title}
-          </h1>
+          </h2>
           <p
             className={css({
               marginTop: "1.5",
@@ -210,7 +160,7 @@ export function WizardChrome({
             {subtitle}
           </p>
         </div>
-      </header>
+      </div>
 
       {/* Scrollable step body */}
       <div
@@ -224,7 +174,7 @@ export function WizardChrome({
           paddingX: "4",
           paddingTop: "4",
           // clear the floating glass action dock + its safe-area inset
-          paddingBottom: "calc(112px + env(safe-area-inset-bottom))",
+          paddingBottom: "104px",
         })}
       >
         {children}
@@ -238,23 +188,11 @@ export function WizardChrome({
           left: 0,
           right: 0,
           zIndex: 10,
-          paddingX: "3",
           paddingTop: "2",
           paddingBottom: "calc(env(safe-area-inset-bottom) + 8px)",
-          paddingLeft: "max(12px, env(safe-area-inset-left))",
-          paddingRight: "max(12px, env(safe-area-inset-right))",
+          paddingLeft: "calc(12px + env(safe-area-inset-left))",
+          paddingRight: "calc(12px + env(safe-area-inset-right))",
           pointerEvents: "none",
-          _before: {
-            content: '""',
-            position: "absolute",
-            left: 0,
-            right: 0,
-            top: "-26px",
-            height: "38px",
-            background:
-              "linear-gradient(to bottom, transparent, rgba(246,240,228,.82))",
-            pointerEvents: "none",
-          },
         })}
       >
         <div
@@ -262,13 +200,13 @@ export function WizardChrome({
             "liquid-glass",
             css({
               width: "100%",
-              maxWidth: "430px",
+              maxWidth: "456px",
               marginX: "auto",
               padding: "1.5",
               display: "flex",
               gap: "2",
               alignItems: "center",
-              borderRadius: "26px",
+              borderRadius: "18px",
               overflow: "hidden",
               pointerEvents: "auto",
             }),
@@ -281,7 +219,6 @@ export function WizardChrome({
   );
 }
 
-/** Primary action button for the sticky bar — full-width, 52px, coral. */
 export function WizardPrimaryButton({
   children,
   onClick,
@@ -294,40 +231,17 @@ export function WizardPrimaryButton({
   type?: "button" | "submit";
 }) {
   return (
-    <button
+    <GlassButton
       type={type}
-      onClick={onClick}
       disabled={disabled}
-      className={css({
-        flex: 1,
-        minHeight: "52px",
-        // 26px dock radius - 6px padding = 20px.
-        borderRadius: "20px",
-        border: "1px solid rgba(217,54,41,.2)",
-        color: "white",
-        fontSize: "md",
-        fontWeight: "black",
-        background: "primary.500",
-        boxShadow:
-          "0 8px 20px rgba(217,54,41,.18), inset 0 1px 0 rgba(255,255,255,.42)",
-        transition: "opacity 160ms ease, transform 120ms ease",
-        _active: {
-          transform: disabled ? "none" : "scale(.985)",
-          boxShadow: disabled ? "none" : "0 4px 12px rgba(217,54,41,.14)",
-        },
-        _disabled: {
-          cursor: "not-allowed",
-          opacity: 0.45,
-          boxShadow: "none",
-        },
-      })}
+      onClick={onClick}
+      className={css({ flex: 1 })}
     >
       {children}
-    </button>
+    </GlassButton>
   );
 }
 
-/** Secondary (ghost) action — used for the 이전 button when present in the bar. */
 export function WizardGhostButton({
   children,
   onClick,
@@ -336,23 +250,8 @@ export function WizardGhostButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={css({
-        minHeight: "52px",
-        paddingX: "5",
-        borderRadius: "20px",
-        border: "1px solid var(--content-border)",
-        background: "rgba(255,252,247,.76)",
-        color: "ink.700",
-        fontSize: "md",
-        fontWeight: "bold",
-        whiteSpace: "nowrap",
-        _active: { background: "rgba(10,17,24,.05)" },
-      })}
-    >
+    <GlassButton variant="secondary" type="button" onClick={onClick}>
       {children}
-    </button>
+    </GlassButton>
   );
 }

@@ -19,7 +19,7 @@ export function PreviousMatchCard({ match }: { match: MatchResult }) {
   return (
     <Link
       href={chatHref}
-      aria-label={`지난주의 인연 ${partner.name}님과의 대화로 이동`}
+      aria-label={`이전 인연 ${partner.name}님과의 대화로 이동`}
       className={css({
         display: "flex",
         alignItems: "center",
@@ -27,8 +27,6 @@ export function PreviousMatchCard({ match }: { match: MatchResult }) {
         borderRadius: "liquid",
         padding: "4",
         background: "surface.card",
-        border: "1px solid",
-        borderColor: "surface.hairline",
         boxShadow: "cardSoft",
         transition: "transform 160ms ease",
         _active: { transform: "scale(0.99)" },
@@ -43,8 +41,6 @@ export function PreviousMatchCard({ match }: { match: MatchResult }) {
           flexShrink: 0,
           borderRadius: "50%",
           background: "primary.50",
-          border: "1px solid",
-          borderColor: "primary.100",
           color: "primary.700",
           fontSize: "md",
           fontWeight: "black",
@@ -53,11 +49,31 @@ export function PreviousMatchCard({ match }: { match: MatchResult }) {
       >
         {partner.name.slice(0, 1)}
       </span>
-      <span className={css({ display: "flex", flexDirection: "column", gap: "0.5", minWidth: 0, flex: 1 })}>
-        <span className={css({ color: "ink.500", fontSize: "11px", fontWeight: "bold" })}>
+      <span
+        className={css({
+          display: "flex",
+          flexDirection: "column",
+          gap: "0.5",
+          minWidth: 0,
+          flex: 1,
+        })}
+      >
+        <span
+          className={css({
+            color: "ink.500",
+            fontSize: "11px",
+            fontWeight: "bold",
+          })}
+        >
           {formatWeekLabel(match.weekStart)}의 인연
         </span>
-        <span className={css({ color: "ink.950", fontSize: "md", fontWeight: "black" })}>
+        <span
+          className={css({
+            color: "ink.950",
+            fontSize: "md",
+            fontWeight: "black",
+          })}
+        >
           {partner.name}
         </span>
         <span
@@ -72,8 +88,21 @@ export function PreviousMatchCard({ match }: { match: MatchResult }) {
           {partner.major} · {partner.age}세
         </span>
       </span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden className={css({ flexShrink: 0, color: "ink.300" })}>
-        <path d="m9 6 6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden
+        className={css({ flexShrink: 0, color: "ink.300" })}
+      >
+        <path
+          d="m9 6 6 6-6 6"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     </Link>
   );

@@ -6,13 +6,6 @@
   box-sizing: border-box;
 }
 
-@font-face {
-  font-family: "Pretendard Variable";
-  src: url("./fonts/PretendardVariable.woff2") format("woff2-variations");
-  font-display: swap;
-  font-weight: 45 920;
-}
-
 @layer reset {
   *,
   *::before,
@@ -35,28 +28,17 @@
 @layer base {
   :root {
     color-scheme: light;
-    --hgt-ink: #11110f;
-    --hgt-paper: #f6f0e4;
-    --hgt-card: #fffaf0;
-    --hgt-red: #ff4f3f;
-    --hgt-red-deep: #d93629;
-    --hgt-blue: #86a9ff;
-    --hgt-yellow: #ffd84d;
-    --hgt-mint: #9de7c3;
-    --hgt-line: rgba(17, 17, 15, 0.18);
-    --hgt-shadow: 4px 4px 0 #11110f;
-    --content-surface: rgba(255, 252, 247, 0.94);
-    --content-border: rgba(54, 45, 40, 0.11);
-    --content-shadow: 0 12px 34px rgba(73, 48, 38, 0.07);
-    --liquid-surface: rgba(255, 250, 240, 0.58);
-    --liquid-surface-strong: rgba(255, 250, 240, 0.78);
-    --liquid-border: rgba(255, 255, 255, 0.76);
+    --hgt-ink: var(--colors-ink-950);
+    --hgt-paper: var(--colors-surface-paper);
+    --content-surface: var(--colors-surface-card);
+    --content-border: var(--colors-surface-hairline);
+    --content-shadow: var(--shadows-card-soft);
+    --liquid-surface: var(--colors-glass-clear);
+    --liquid-surface-strong: var(--colors-glass-milk);
+    --liquid-border: rgba(255, 255, 255, 0.6);
     --liquid-filter: saturate(145%) blur(12px);
-    --liquid-shadow: 0 18px 44px rgba(80, 46, 36, 0.16),
-      0 3px 10px rgba(17, 17, 15, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92),
-      inset 0 -1px 0 rgba(17, 17, 15, 0.06);
-    --liquid-shadow-soft: 0 8px 26px rgba(80, 46, 36, 0.1),
-      inset 0 1px 0 rgba(255, 255, 255, 0.82);
+    --liquid-shadow: var(--shadows-glass-float), inset 0 1px 0 #ffffff8c;
+    --liquid-shadow-soft: var(--shadows-glass-lift);
     /* `body` owns the safe-area padding. Full-height page shells must use the
        remaining content height or iOS gets a blank inset-sized scroll range. */
     --hgt-page-height: calc(
@@ -73,30 +55,24 @@
     min-height: 100dvh;
     margin: 0;
     color: var(--hgt-ink);
-    background: radial-gradient(
-        circle at 104% 4%,
-        rgba(255, 79, 63, 0.08),
-        transparent 28%
-      ),
-      radial-gradient(
-        circle at -8% 92%,
-        rgba(255, 216, 77, 0.08),
-        transparent 24%
-      ),
-      var(--hgt-paper);
-    font-family:
-      "Pretendard Variable",
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      sans-serif;
-    font-feature-settings: "ss05";
+    font-family: var(--hgt-font);
+    font-size: 15px;
+    line-height: 1.5;
     letter-spacing: 0;
     overflow-x: hidden;
     word-break: keep-all;
     overflow-wrap: break-word;
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--hgt-wash);
+    pointer-events: none;
   }
 
   a {
@@ -112,11 +88,10 @@
 
   ::selection {
     color: var(--hgt-ink);
-    background: var(--hgt-yellow);
+    background: var(--colors-primary-100);
   }
 
   .glass-panel,
-  .glass-control,
   .glass-field {
     position: relative;
     border: 1px solid var(--content-border);
@@ -133,7 +108,7 @@
   .glass-nav {
     position: relative;
     border: 1px solid rgba(17, 17, 15, 0.18);
-    background: rgba(255, 250, 240, 0.94);
+    background: rgba(255, 255, 255, 0.94);
     box-shadow: 0 -1px 0 rgba(17, 17, 15, 0.08);
     backdrop-filter: blur(12px) saturate(1.08);
     -webkit-backdrop-filter: blur(12px) saturate(1.08);
@@ -148,14 +123,7 @@
   .liquid-icon {
     position: relative;
     isolation: isolate;
-    background-clip: padding-box;
-    background: linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.58) 0%,
-        rgba(255, 255, 255, 0.14) 36%,
-        rgba(255, 125, 108, 0.08) 100%
-      ),
-      var(--liquid-surface);
+    background: var(--liquid-surface);
     border: 1px solid var(--liquid-border);
     box-shadow: var(--liquid-shadow);
     -webkit-backdrop-filter: var(--liquid-filter);
@@ -163,27 +131,12 @@
   }
 
   .liquid-chrome {
-    background: linear-gradient(
-        180deg,
-        rgba(255, 255, 255, 0.36),
-        transparent 72%
-      ),
-      var(--liquid-surface-strong);
-    box-shadow:
-      0 8px 28px rgba(80, 46, 36, 0.1),
-      inset 0 1px 0 rgba(255, 255, 255, 0.82);
+    background: var(--liquid-surface-strong);
+    box-shadow: var(--liquid-shadow-soft);
   }
 
   .liquid-icon {
-    background: linear-gradient(
-        145deg,
-        rgba(255, 255, 255, 0.66),
-        rgba(255, 255, 255, 0.12)
-      ),
-      rgba(255, 250, 240, 0.54);
-    box-shadow:
-      0 7px 18px rgba(80, 46, 36, 0.13),
-      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    box-shadow: var(--liquid-shadow-soft);
   }
 
   .liquid-interactive {
@@ -201,6 +154,7 @@
   .glass-control {
     overflow: hidden;
     cursor: pointer;
+    border: none;
     transition:
       transform 120ms ease,
       box-shadow 120ms ease,
@@ -209,12 +163,11 @@
 
   .glass-control:active {
     transform: scale(0.985);
-    box-shadow: 0 7px 20px rgba(73, 48, 38, 0.08);
+    opacity: 0.82;
   }
 
-  .glass-control:focus-visible,
-  .glass-field:focus-visible {
-    outline: 3px solid var(--hgt-yellow);
+  :focus-visible {
+    outline: 3px solid var(--colors-primary-700);
     outline-offset: 2px;
   }
 
@@ -230,22 +183,6 @@
 
   .liquid-sheen {
     display: none;
-  }
-
-  .mesh-field {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-        circle at 100% 0%,
-        rgba(255, 79, 63, 0.08),
-        transparent 32%
-      ),
-      radial-gradient(
-        circle at 0% 100%,
-        rgba(255, 216, 77, 0.07),
-        transparent 28%
-      );
   }
 
   @media (pointer: coarse) {
@@ -266,7 +203,7 @@
     .liquid-glass,
     .liquid-chrome,
     .liquid-icon {
-      background: rgba(255, 250, 240, 0.96);
+      background: rgba(255, 255, 255, 0.96);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
@@ -278,7 +215,7 @@
     .liquid-glass,
     .liquid-chrome,
     .liquid-icon {
-      background: rgba(255, 250, 240, 0.96);
+      background: rgba(255, 255, 255, 0.96);
     }
   }
 

@@ -2,20 +2,31 @@ import Capacitor
 import UIKit
 import WebKit
 
-/// Capacitor's single WebView with an iOS-owned tab bar layered over its bottom
-/// edge. The tab controllers intentionally stay transparent: UIKit owns the
-/// tab interaction and Liquid Glass selection indicator, while Next.js keeps
-/// ownership of the actual page content and history.
+/// UIKit can put the bar on any edge. Only its controls should intercept WebView touches.
+private final class TabOverlay: UIView {
+    let controller = UITabBarController()
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event),
+              hit !== self, hit !== controller.view else { return nil }
+        if let page = controller.selectedViewController?.viewIfLoaded,
+           hit.isDescendant(of: page) || page.isDescendant(of: hit) {
+            return nil
+        }
+        return hit
+    }
+}
+
 @objc(HGTBridgeViewController)
 final class HGTBridgeViewController: CAPBridgeViewController, UITabBarControllerDelegate, WKScriptMessageHandler {
     private enum Tabs {
         static let messageHandler = "hgtNativeTabs"
-        static let contentHeight: CGFloat = 49
+        static let coral = UIColor(red: 1, green: 79 / 255, blue: 63 / 255, alpha: 1)
         static let paths = ["/home", "/conversations", "/settings"]
     }
 
-    private let tabController = UITabBarController()
-    private let tabContainer = UIView()
+    private let tabContainer = TabOverlay()
+    private var tabController: UITabBarController { tabContainer.controller }
     private var tabControllers: [UIViewController] = []
 
     override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
@@ -31,6 +42,7 @@ final class HGTBridgeViewController: CAPBridgeViewController, UITabBarController
     private func configureNativeTabs() {
         tabContainer.translatesAutoresizingMaskIntoConstraints = false
         tabContainer.backgroundColor = .clear
+        tabContainer.tintColor = Tabs.coral
         tabContainer.isHidden = true
         tabContainer.clipsToBounds = false
         view.addSubview(tabContainer)
@@ -38,10 +50,7 @@ final class HGTBridgeViewController: CAPBridgeViewController, UITabBarController
         NSLayoutConstraint.activate([
             tabContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tabContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tabContainer.topAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.bottomAnchor,
-                constant: -Tabs.contentHeight
-            ),
+            tabContainer.topAnchor.constraint(equalTo: view.topAnchor),
             tabContainer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 
@@ -85,7 +94,7 @@ final class HGTBridgeViewController: CAPBridgeViewController, UITabBarController
         tabBar.accessibilityIdentifier = "hgt-native-tab-bar"
         tabBar.isTranslucent = true
         tabBar.itemPositioning = .fill
-        tabBar.tintColor = UIColor(red: 1, green: 79 / 255, blue: 63 / 255, alpha: 1)
+        tabBar.tintColor = Tabs.coral
         tabBar.unselectedItemTintColor = .secondaryLabel
         tabBar.clipsToBounds = false
 
@@ -123,7 +132,7 @@ final class HGTBridgeViewController: CAPBridgeViewController, UITabBarController
 
         if tabControllers.indices.contains(1) {
             tabControllers[1].tabBarItem.badgeValue = unread ? "" : nil
-            tabControllers[1].tabBarItem.badgeColor = UIColor(red: 1, green: 79 / 255, blue: 63 / 255, alpha: 1)
+            tabControllers[1].tabBarItem.badgeColor = Tabs.coral
         }
     }
 
