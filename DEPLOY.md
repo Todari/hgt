@@ -69,7 +69,7 @@ journalctl -u hgt-api -f
 
 ## 1b. 자동 배포 (CD) — `.github/workflows/deploy.yml`
 
-`dev` 브랜치에 푸시하면 GitHub Actions가 lint·type 게이트를 통과한 커밋 sha를
+`dev` 브랜치에 푸시하면 GitHub Actions가 lint·type·API 통합 테스트를 통과한 커밋 sha를
 서버에 SSH로 넘기고, 서버의 `deploy/remote-deploy.sh`가 나머지를 수행한다:
 공개 레포 `origin/dev`에서 그 커밋을 받아 `~/hgt-client`로 동기화 → install →
 `db:migrate` → `systemctl restart` → `/health` 확인. 서버의 `apps/api/.env`와
