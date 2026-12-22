@@ -16,12 +16,12 @@ import {
 } from "@/components/ui/glass";
 
 const swatches = [
-  ["Primary", "#FF6B5F"],
-  ["Deep", "#B83E3A"],
-  ["Soft", "#FFE2DB"],
-  ["Ink", "#0A1118"],
-  ["Muted", "#5E6F7A"],
-  ["Glass", "rgba(255,255,255,.62)"],
+  ["Primary", "#FF4F3F"],
+  ["Action", "#D93629"],
+  ["Soft", "#FFF0EC"],
+  ["Ink", "#0F172A"],
+  ["Muted", "#56657A"],
+  ["Glass", "rgba(255,255,255,.66)"],
 ];
 
 const featureCards = [
@@ -37,8 +37,8 @@ const featureCards = [
   },
   {
     label: "03",
-    title: "AI 궁합 신호",
-    body: "외모가 아닌 생활 리듬, 대화 성향, 만남의 온도를 기준으로 추천합니다.",
+    title: "취향 키워드",
+    body: "서로의 취향과 원하는 상대 키워드를 함께 반영합니다.",
   },
 ];
 
@@ -55,7 +55,6 @@ export default function DesignSystemPage() {
         padding: { base: "4", md: "8" },
       })}
     >
-      <div className="mesh-field" aria-hidden />
       <section
         className={css({
           position: "relative",
@@ -76,7 +75,14 @@ export default function DesignSystemPage() {
             gap: "4",
           })}
         >
-          <Link href="/" className={css({ color: "ink.700", fontSize: "sm", fontWeight: "bold" })}>
+          <Link
+            href="/"
+            className={css({
+              color: "ink.700",
+              fontSize: "sm",
+              fontWeight: "bold",
+            })}
+          >
             HGT
           </Link>
           <GlassButton href="/signin" variant="secondary">
@@ -93,8 +99,14 @@ export default function DesignSystemPage() {
             paddingTop: { base: "6", md: "10" },
           })}
         >
-          <div className={css({ display: "flex", flexDirection: "column", gap: "4" })}>
-            <GlassBadge>HGT Warm Glass System</GlassBadge>
+          <div
+            className={css({
+              display: "flex",
+              flexDirection: "column",
+              gap: "4",
+            })}
+          >
+            <GlassBadge>HGT</GlassBadge>
             <h1
               className={css({
                 color: "ink.950",
@@ -103,7 +115,7 @@ export default function DesignSystemPage() {
                 fontWeight: "black",
               })}
             >
-              따뜻하지만 가볍지 않은 소개팅 UI
+              HGT 디자인 시스템
             </h1>
           </div>
           <p
@@ -114,15 +126,19 @@ export default function DesignSystemPage() {
               maxWidth: "560px",
             })}
           >
-            코랄 primary 하나로 설렘을 만들고, 글래스 레이어와 ink 계열로 신뢰감을
-            유지합니다. 이 페이지는 앞으로 만들 인증, 매칭, 대화, 결과 화면의 기준입니다.
+            코랄은 주요 행동과 선택 상태에 사용합니다. 본문은 흰 카드에 담고,
+            반투명 효과는 내비게이션에 사용합니다.
           </p>
         </header>
 
         <section
           className={css({
             display: "grid",
-            gridTemplateColumns: { base: "1fr", md: "repeat(6, minmax(0, 1fr))" },
+            gridTemplateColumns: {
+              base: "repeat(2, minmax(0, 1fr))",
+              md: "repeat(3, minmax(0, 1fr))",
+              lg: "repeat(6, minmax(0, 1fr))",
+            },
             gap: "3",
           })}
         >
@@ -150,10 +166,22 @@ export default function DesignSystemPage() {
                 style={{ background: color }}
               />
               <div className={css({ position: "relative", zIndex: 1 })}>
-                <p className={css({ color: "ink.950", fontSize: "sm", fontWeight: "black" })}>
+                <p
+                  className={css({
+                    color: "ink.950",
+                    fontSize: "sm",
+                    fontWeight: "black",
+                  })}
+                >
                   {label}
                 </p>
-                <p className={css({ color: "ink.500", fontSize: "xs", fontWeight: "bold" })}>
+                <p
+                  className={css({
+                    color: "ink.500",
+                    fontSize: "xs",
+                    fontWeight: "bold",
+                  })}
+                >
                   {color}
                 </p>
               </div>
@@ -178,7 +206,15 @@ export default function DesignSystemPage() {
             })}
           >
             <div className="liquid-sheen" aria-hidden />
-            <div className={css({ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: "4" })}>
+            <div
+              className={css({
+                position: "relative",
+                zIndex: 1,
+                display: "flex",
+                flexDirection: "column",
+                gap: "4",
+              })}
+            >
               <GlassBadge>Hero Pattern</GlassBadge>
               <h2
                 className={css({
@@ -188,14 +224,21 @@ export default function DesignSystemPage() {
                   fontWeight: "black",
                 })}
               >
-                신뢰, 진심, AI 매칭을 한 화면에
+                이번 주, 나와 통하는 한 사람
               </h2>
               <p className={css({ color: "ink.700", lineHeight: "1.7" })}>
-                첫 화면은 서비스 설명보다 사용자가 느끼는 문제와 HGT의 다른 점을
-                즉시 보여줍니다.
+                홍익대 구성원끼리 취향과 키워드로 만나요.
               </p>
             </div>
-            <div className={css({ position: "relative", zIndex: 1, display: "flex", flexWrap: "wrap", gap: "3" })}>
+            <div
+              className={css({
+                position: "relative",
+                zIndex: 1,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "3",
+              })}
+            >
               <GlassButton href="/signin">인증하고 시작하기</GlassButton>
               <GlassButton href="/" variant="secondary">
                 랜딩 보기
@@ -206,12 +249,15 @@ export default function DesignSystemPage() {
           <div
             className={css({
               display: "grid",
-              gridTemplateColumns: { base: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+              gridTemplateColumns: {
+                base: "1fr",
+                sm: "repeat(2, minmax(0, 1fr))",
+              },
               gap: "3",
             })}
           >
             <GlassMetric value="1:1" label="집중 매칭" />
-            <GlassMetric value="AI" label="비외모 추천" />
+            <GlassMetric value="월" label="저녁 7시" />
             <GlassTextField
               label="학번"
               placeholder="B000000"
@@ -249,9 +295,9 @@ export default function DesignSystemPage() {
               description="익숙한 생활권의 상대도 후보에 포함합니다."
             />
             <GlassTextarea
-              label="AI에게 알려줄 한 줄"
+              label="자기소개"
               placeholder="천천히 친해지는 편이고, 대화가 잘 이어지는 사람을 선호해요."
-              helper="외모보다 관계에서 중요한 리듬을 입력합니다."
+              helper="매칭된 상대가 읽을 수 있어요."
               containerClassName={css({ gridColumn: { sm: "span 2" } })}
             />
           </div>
@@ -260,12 +306,19 @@ export default function DesignSystemPage() {
         <section
           className={css({
             display: "grid",
-            gridTemplateColumns: { base: "1fr", md: "repeat(3, minmax(0, 1fr))" },
+            gridTemplateColumns: {
+              base: "1fr",
+              md: "repeat(3, minmax(0, 1fr))",
+            },
             gap: "3",
           })}
         >
           {featureCards.map((card) => (
-            <GlassFeatureCard key={card.title} label={card.label} title={card.title}>
+            <GlassFeatureCard
+              key={card.title}
+              label={card.label}
+              title={card.title}
+            >
               {card.body}
             </GlassFeatureCard>
           ))}

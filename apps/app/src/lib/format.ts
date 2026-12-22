@@ -31,11 +31,12 @@ export function formatDday(days: number): string {
   return days === 0 ? "D-day" : `D-${days}`;
 }
 
-/** `weekStart` (KST Monday, YYYY-MM-DD) → 'M월 N째 주'. */
+/** `weekStart` (KST Monday, YYYY-MM-DD) → '12월 셋째 주'. */
 export function formatWeekLabel(weekStart: string): string {
   const [, month, dayOfMonth] = weekStart.split("-").map(Number);
   if (!month || !dayOfMonth) return weekStart;
-  return `${month}월 ${Math.ceil(dayOfMonth / 7)}째 주`;
+  const ordinal = ["첫째", "둘째", "셋째", "넷째", "다섯째"][Math.floor((dayOfMonth - 1) / 7)];
+  return ordinal ? `${month}월 ${ordinal} 주` : weekStart;
 }
 
 /* ------------------------------------------------------------------ */

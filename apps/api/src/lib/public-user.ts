@@ -3,10 +3,11 @@ import type { DbUser } from "../types";
 
 /**
  * Strip private/internal fields before sending the user's OWN profile to the
- * client (session token, ops-only activity timestamp).
+ * client (session token and internal timestamps).
  */
-export const toPublicUser = ({ session: _session, lastActiveAt: _lastActiveAt, ...rest }: DbUser) =>
-  rest;
+export const toPublicUser = ({
+  session: _session, lastActiveAt: _lastActiveAt, ageVerifiedAt: _ageVerifiedAt, ...rest
+}: DbUser) => rest;
 
 /**
  * Minimal shape another user (the matched partner) is allowed to see —

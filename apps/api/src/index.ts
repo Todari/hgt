@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
+import { matchedRoutes } from "hono/route";
 import { sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { authRoutes } from "./routes/auth";
@@ -19,7 +20,8 @@ import { safetyRoutes } from "./routes/safety";
 import { adminRoutes } from "./routes/admin";
 import { sessionAuth } from "./middleware/session";
 import { fail } from "./lib/response";
-import { initObservability, captureError } from "./lib/observability";
+import { initObservability, logError } from "./lib/observability";
+import { startRetention } from "./lib/retention";
 import { startMatchScheduler } from "./matching/scheduler";
 import { setupWebSocket } from "./ws/socket";
 
@@ -28,10 +30,12 @@ initObservability();
 
 const app = new Hono();
 
-// Request log — never log WS session tokens (`/ws?token=...`).
-const maskWsToken = (line: string) =>
-  line.replace(/(\/ws\?[^\s]*?token=)[^&\s]+/g, "$1[redacted]");
-app.use("*", logger((line, ...rest) => console.log(maskWsToken(line), ...rest)));
+// Avoid logging WS credentials or legacy device-token URLs.
+const maskTokens = (line: string) =>
+  line
+    .replace(/(\/ws\?[^\s]*?token=)[^&\s]+/g, "$1[redacted]")
+    .replace(/(\/me\/devices\/)[^\s]+/g, "$1[redacted]");
+app.use("*", logger((line, ...rest) => console.log(maskTokens(line), ...rest)));
 app.use(
   "*",
   cors({
@@ -61,8 +65,9 @@ app.onError((err, c) => {
   if (err instanceof HTTPException) {
     return fail(c, err.message || "요청을 처리할 수 없습니다.", err.status);
   }
-  console.error("unhandled error:", err);
-  captureError(err, { path: c.req.path, method: c.req.method });
+  // Log the route pattern: legacy device URLs carry a push token in the path.
+  const route = matchedRoutes(c).filter((r) => !r.path.includes("*")).at(-1)?.path ?? "unknown";
+  logError("unhandled error", err, { route, method: c.req.method });
   return fail(c, "서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", 500);
 });
 
@@ -110,5 +115,7 @@ serve({ fetch: app.fetch, port, websocket: { server: webSocketServer } }, (info)
 
 // Opt-in weekly matching (no-op unless MATCH_CRON_ENABLED=true).
 startMatchScheduler();
+// Delete reports past the period promised in the privacy policy.
+startRetention();
 
 export type AppType = typeof app;

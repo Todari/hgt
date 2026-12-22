@@ -3,9 +3,6 @@
 import { css } from "_panda/css";
 import { josa } from "@/components/chat/lib";
 
-/* Darkest-coral gradient that keeps white text ≥4.5:1 (see ui/glass.tsx). */
-const BRAND_RED = "#ff4f3f";
-
 /**
  * Build 2-3 one-tap starter lines from the shared keywords. Each line is a
  * warm, complete sentence the user can send as-is or edit.
@@ -75,10 +72,9 @@ export function Icebreakers({
             width: "60px",
             height: "60px",
             borderRadius: "50%",
-            color: "ink.950",
-            background: "#fff3bd",
-            border: "1px solid rgba(218,167,22,.22)",
-            boxShadow: "0 8px 20px rgba(218,167,22,.1)",
+            color: "primary.600",
+            background: "surface.card",
+            boxShadow: "cardSoft",
           })}
         >
           <svg
@@ -155,9 +151,9 @@ export function Icebreakers({
                   fontSize: "13px",
                   fontWeight: "bold",
                   lineHeight: "1",
-                  background: BRAND_RED,
+                  background: "primary.600",
                   border: "1px solid",
-                  borderColor: "rgba(190,48,36,.18)",
+                  borderColor: "primary.600",
                   boxShadow: "none",
                 })}
               >

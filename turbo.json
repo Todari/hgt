@@ -16,6 +16,8 @@
     "SENTRY_ENVIRONMENT",
     "NODE_ENV",
     "NEXT_PUBLIC_API_URL",
+    "NEXT_PUBLIC_APP_URL",
+    "NEXT_PUBLIC_WEB_APP_MODE",
     "BUILD_TARGET"
   ],
   "tasks": {

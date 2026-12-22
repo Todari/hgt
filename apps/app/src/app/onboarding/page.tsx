@@ -1,9 +1,15 @@
 "use client";
 
+import { SUPPORT_EMAIL } from "@hgt-client/ui/brand";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Keyword, Property } from "@hgt-client/contract";
+import {
+  MIN_MEMBER_AGE,
+  type Keyword,
+  type Property,
+} from "@hgt-client/contract";
 import { css } from "_panda/css";
+import { AccountSection } from "@/components/settings/AccountSection";
 import { OfflineBanner } from "@/components/ui/status";
 import {
   WizardChrome,
@@ -40,11 +46,11 @@ const STEP_TITLES: ReadonlyArray<{ title: string; subtitle: string }> = [
   },
   {
     title: "나를 표현하는 키워드",
-    subtitle: "고른 키워드로 생활 방식과 대화 성향이 잘 맞는 사람을 찾아요.",
+    subtitle: "나를 잘 설명하는 단어를 골라주세요. 매칭 상대도 볼 수 있어요.",
   },
   {
     title: "원하는 상대 키워드",
-    subtitle: "사진보다 함께 있을 때의 온도와 리듬을 기준으로 골라주세요.",
+    subtitle: "상대에게 바라는 성격과 취향을 골라주세요. 나만 볼 수 있어요.",
   },
   {
     title: "기본 정보",
@@ -52,7 +58,7 @@ const STEP_TITLES: ReadonlyArray<{ title: string; subtitle: string }> = [
   },
   {
     title: "성향 정보",
-    subtitle: "대화를 시작할 때 참고할 가벼운 신호만 알려주세요.",
+    subtitle: "매칭 상대에게 알려주고 싶은 항목만 골라주세요.",
   },
   {
     title: "소개와 매칭 범위",
@@ -90,6 +96,9 @@ export default function OnboardingPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [sensitiveAccepted, setSensitiveAccepted] = useState(false);
+  const [sensitiveConsentAt, setSensitiveConsentAt] = useState<string | null>(
+    null,
+  );
 
   // keywords
   const [self, setSelf] = useState<Set<string>>(new Set());
@@ -107,6 +116,7 @@ export default function OnboardingPage() {
 
   /* ----------------------------- data load ----------------------------- */
   useEffect(() => {
+    if (!loading) return;
     const current = getSession();
     if (!current) {
       router.replace("/signin");
@@ -146,19 +156,24 @@ export default function OnboardingPage() {
           canCc: profile.canCc,
         };
 
+        setSensitiveConsentAt(profile.sensitiveConsentAt);
         const draft = loadDraft(profile.id);
         if (draft) {
+          const sameConsent =
+            draft.sensitiveConsentAt === profile.sensitiveConsentAt;
           setTermsAccepted(agreed || draft.termsAccepted);
           setPrivacyAccepted(agreed || draft.privacyAccepted);
           setSensitiveAccepted(
-            draft.sensitiveAccepted || profile.religionId != null,
+            sameConsent
+              ? draft.sensitiveAccepted
+              : profile.sensitiveConsentAt != null,
           );
           setSelf(new Set(draft.selfKeywordIds));
           setIdeal(new Set(draft.idealKeywordIds));
           setBasics({
             heightId: draft.heightId,
             smokeId: draft.smokeId,
-            religionId: draft.religionId,
+            religionId: sameConsent ? draft.religionId : profile.religionId,
             mbtiId: draft.mbtiId,
             army: draft.army,
             description: draft.description,
@@ -166,14 +181,11 @@ export default function OnboardingPage() {
             maxAge: draft.maxAge,
             canCc: draft.canCc,
           });
-          setStep(
-            Math.min(Math.max(draft.step, agreed ? 0 : 0), STEPS.length - 1),
-          );
+          setStep(Math.min(Math.max(draft.step, 0), STEPS.length - 1));
         } else {
           setTermsAccepted(agreed);
           setPrivacyAccepted(agreed);
-          // religion already set implies prior sensitive consent
-          setSensitiveAccepted(profile.religionId != null);
+          setSensitiveAccepted(profile.sensitiveConsentAt != null);
           setSelf(baseSelf);
           setIdeal(baseIdeal);
           setBasics(baseBasics);
@@ -189,7 +201,7 @@ export default function OnboardingPage() {
         setLoading(false);
       }
     })();
-  }, [router]);
+  }, [router, loading]);
 
   /* --------------------------- draft persist --------------------------- */
   useEffect(() => {
@@ -200,6 +212,7 @@ export default function OnboardingPage() {
       termsAccepted,
       privacyAccepted,
       sensitiveAccepted,
+      sensitiveConsentAt,
       selfKeywordIds: [...self],
       idealKeywordIds: [...ideal],
       heightId: basics.heightId,
@@ -218,41 +231,50 @@ export default function OnboardingPage() {
     termsAccepted,
     privacyAccepted,
     sensitiveAccepted,
+    sensitiveConsentAt,
     self,
     ideal,
     basics,
   ]);
 
   /* ----------------------- history / back handling ---------------------- */
-  // Internal step state is the source of truth; we mirror it into history so
-  // the hardware/browser back button steps back through the wizard instead of
-  // leaving the flow. A history entry is pushed on every forward move.
-  const stepRef = useRef(step);
-  stepRef.current = step;
-
+  // Seed history after restoring the server profile or draft. Moving back
+  // should consume the previous step instead of pushing a duplicate entry.
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (loading) return;
     const onPop = (e: PopStateEvent) => {
-      const target = (e.state as { hgtStep?: number } | null)?.hgtStep;
-      if (typeof target === "number") {
-        setStep(Math.min(Math.max(target, 0), STEPS.length - 1));
-      } else if (stepRef.current > 0) {
-        // No state (e.g. arrived from elsewhere): step back internally.
-        setStep((s) => Math.max(0, s - 1));
+      const target = e.state?.hgtStep;
+      if (Number.isInteger(target) && target >= 0 && target < STEPS.length) {
+        setError(null);
+        setStep(target);
       }
     };
-    // seed the current entry so the first back has somewhere to land
-    window.history.replaceState({ hgtStep: stepRef.current }, "");
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [loading]);
 
-  const goToStep = useCallback((next: number, viaHistory: boolean) => {
-    setStep(next);
-    if (viaHistory && typeof window !== "undefined") {
-      window.history.pushState({ hgtStep: next }, "");
+  useEffect(() => {
+    if (loading || !userId) return;
+    if (window.history.state?.hgtStep !== step) {
+      window.history.replaceState({ hgtStep: step }, "");
     }
-  }, []);
+    window.scrollTo(0, 0);
+  }, [loading, userId, step]);
+
+  const goToStep = useCallback(
+    (next: number) => {
+      setError(null);
+      if (window.history.state?.hgtPrevious === next) {
+        window.history.back();
+        return;
+      }
+      if (next > step) {
+        window.history.pushState({ hgtStep: next, hgtPrevious: step }, "");
+      }
+      setStep(next);
+    },
+    [step],
+  );
 
   /* ------------------------------ validation --------------------------- */
   const termsOk = termsAccepted && privacyAccepted;
@@ -262,9 +284,10 @@ export default function OnboardingPage() {
   const ageError = useMemo(() => {
     const min = basics.minAge ? Number(basics.minAge) : null;
     const max = basics.maxAge ? Number(basics.maxAge) : null;
-    const inRange = (n: number | null) => n == null || (n >= 18 && n <= 99);
+    const inRange = (n: number | null) =>
+      n == null || (n >= MIN_MEMBER_AGE && n <= 99);
     if (!inRange(min) || !inRange(max))
-      return "나이는 18세부터 99세 사이로 입력해주세요.";
+      return `만 ${MIN_MEMBER_AGE}세부터 99세 사이로 입력해주세요.`;
     if (min != null && max != null && min > max)
       return "최소 나이는 최대 나이보다 클 수 없어요.";
     return null;
@@ -291,11 +314,12 @@ export default function OnboardingPage() {
   const onComplete = useCallback(async () => {
     if (!session) return;
     if (!termsOk) {
-      goToStep(0, true);
+      goToStep(0);
       setError("필수 약관에 모두 동의해주세요.");
       return;
     }
     if (!selfOk || !idealOk) {
+      goToStep(selfOk ? 2 : 1);
       setError("키워드를 각각 1개 이상 선택해주세요.");
       return;
     }
@@ -320,9 +344,10 @@ export default function OnboardingPage() {
         // drop religion if the sensitive consent was withdrawn
         religionId: sensitiveAccepted ? basics.religionId : null,
         mbtiId: basics.mbtiId,
-        // record 민감정보(종교) consent server-side (개인정보보호법 제23조) so the
-        // server can store religionId; without this the server rejects religion.
-        agreedToSensitive: sensitiveAccepted ? true : undefined,
+        agreedToSensitive:
+          sensitiveAccepted === (sensitiveConsentAt != null)
+            ? undefined
+            : sensitiveAccepted,
         // stamp terms only on first agreement; server auto-sets explore=true then
         agreedToTerms: alreadyAgreed ? undefined : true,
       });
@@ -348,13 +373,14 @@ export default function OnboardingPage() {
     ideal,
     basics,
     sensitiveAccepted,
+    sensitiveConsentAt,
     alreadyAgreed,
     router,
     goToStep,
   ]);
 
   /* ------------------------------- render ------------------------------ */
-  if (loading) {
+  if (loading || !userId) {
     return (
       <main
         className={css({
@@ -364,15 +390,36 @@ export default function OnboardingPage() {
           padding: "6",
         })}
       >
-        <p
+        <div
           className={css({
-            color: "ink.500",
-            fontSize: "sm",
-            fontWeight: "bold",
+            display: "grid",
+            gap: "4",
+            textAlign: "center",
+            maxWidth: "360px",
           })}
         >
-          프로필을 불러오는 중이에요.
-        </p>
+          <p
+            role="status"
+            className={css({
+              color: "ink.500",
+              fontSize: "sm",
+              fontWeight: "bold",
+            })}
+          >
+            {error ?? "프로필을 불러오는 중이에요."}
+          </p>
+          {error && (
+            <WizardPrimaryButton
+              onClick={() => {
+                setError(null);
+                setLoading(true);
+              }}
+            >
+              다시 시도
+            </WizardPrimaryButton>
+          )}
+          {error && session && <AccountSection session={session} />}
+        </div>
       </main>
     );
   }
@@ -448,7 +495,11 @@ export default function OnboardingPage() {
 
   const meta = STEP_TITLES[step] ?? { title: "", subtitle: "" };
   const onBack =
-    step > 0 && reachable(step - 1) ? () => goToStep(step - 1, true) : null;
+    step > 0
+      ? () => goToStep(step - 1)
+      : alreadyAgreed
+        ? () => router.replace("/settings")
+        : null;
   const isLastStep = step === STEPS.length - 1;
   const ctaLabel = isLastStep
     ? saving
@@ -465,7 +516,7 @@ export default function OnboardingPage() {
       title={meta.title}
       subtitle={meta.subtitle}
       reachable={reachable}
-      onJump={(i) => goToStep(i, true)}
+      onJump={goToStep}
       onBack={onBack}
       footer={
         <>
@@ -477,7 +528,7 @@ export default function OnboardingPage() {
           <WizardPrimaryButton
             disabled={!stepValid || saving}
             onClick={() =>
-              isLastStep ? void onComplete() : goToStep(step + 1, true)
+              isLastStep ? void onComplete() : goToStep(step + 1)
             }
           >
             {ctaLabel}
@@ -491,6 +542,31 @@ export default function OnboardingPage() {
         <OfflineBanner />
 
         {step === 0 && (
+          <p
+            className={css({
+              color: "ink.700",
+              fontSize: "sm",
+              lineHeight: "1.6",
+              wordBreak: "keep-all",
+            })}
+          >
+            학교 정보로 분류한 성별은 <strong>{gender ? "남성" : "여성"}</strong>
+            이에요. 이 정보로 상대를 찾으니, 사실과 다르면{" "}
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className={css({
+                color: "primary.700",
+                fontWeight: "bold",
+                textDecoration: "underline",
+              })}
+            >
+              {SUPPORT_EMAIL}
+            </a>
+            로 먼저 알려주세요.
+          </p>
+        )}
+
+        {step === 0 && (
           <StepTerms
             termsAccepted={termsAccepted}
             privacyAccepted={privacyAccepted}
@@ -498,8 +574,28 @@ export default function OnboardingPage() {
             alreadyAgreed={alreadyAgreed}
             onTerms={setTermsAccepted}
             onPrivacy={setPrivacyAccepted}
-            onSensitive={setSensitiveAccepted}
+            onSensitive={(accepted) => {
+              setSensitiveAccepted(accepted);
+              if (!accepted)
+                setBasics((prev) => ({ ...prev, religionId: null }));
+            }}
           />
+        )}
+
+        {step === 0 && session && !alreadyAgreed && (
+          <details>
+            <summary
+              className={css({
+                color: "ink.700",
+                cursor: "pointer",
+                minHeight: "44px",
+                fontSize: "14px",
+              })}
+            >
+              로그아웃 또는 회원 탈퇴
+            </summary>
+            <AccountSection session={session} />
+          </details>
         )}
 
         {step === 1 && (
@@ -573,6 +669,7 @@ export default function OnboardingPage() {
 
         {error && (
           <p
+            role="alert"
             className={css({
               color: "primary.700",
               fontSize: "sm",
@@ -585,6 +682,7 @@ export default function OnboardingPage() {
         )}
         {step === 5 && ageError && !error && (
           <p
+            role="alert"
             className={css({
               color: "primary.700",
               fontSize: "sm",

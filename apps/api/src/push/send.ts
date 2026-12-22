@@ -9,7 +9,7 @@ export type PushPayload = {
   data?: Record<string, string>;
 };
 
-// Lazily initialized; `null` = not configured (push becomes a logged no-op).
+// Lazily initialized. An unconfigured provider must never log message previews.
 let cached: Messaging | null | undefined;
 
 async function messaging(): Promise<Messaging | null> {
@@ -21,28 +21,25 @@ async function messaging(): Promise<Messaging | null> {
     const { getMessaging } = await import("firebase-admin/messaging");
     const app = getApps()[0] ?? initializeApp({ credential: cert(JSON.parse(raw)) });
     return (cached = getMessaging(app));
-  } catch (e) {
-    console.error("[push] firebase init failed:", e);
+  } catch {
+    console.error("[push] firebase init failed");
     return (cached = null);
   }
 }
 
-/** Send a push to all of a user's devices. No-op (logged) until FCM is configured. */
+/** Send a push to all of a user's devices when FCM is configured. */
 export async function sendPush(userId: string, payload: PushPayload): Promise<void> {
-  const rows = await db
-    .select({ token: deviceTokens.token })
-    .from(deviceTokens)
-    .where(eq(deviceTokens.userId, userId));
-  const tokens = rows.map((r) => r.token);
-
   const fcm = await messaging();
-  if (!fcm) {
-    console.log(`[push] (FCM off) user=${userId} "${payload.title}: ${payload.body}" (${tokens.length} devices)`);
-    return;
-  }
-  if (tokens.length === 0) return;
+  if (!fcm) return;
 
   try {
+    const rows = await db
+      .select({ token: deviceTokens.token })
+      .from(deviceTokens)
+      .where(eq(deviceTokens.userId, userId));
+    const tokens = rows.map((r) => r.token);
+    if (tokens.length === 0) return;
+
     const res = await fcm.sendEachForMulticast({
       tokens,
       notification: { title: payload.title, body: payload.body },
@@ -55,7 +52,7 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<vo
     if (dead.length > 0) {
       await db.delete(deviceTokens).where(inArray(deviceTokens.token, dead));
     }
-  } catch (e) {
-    console.error("[push] send failed:", e);
+  } catch {
+    console.error("[push] send failed");
   }
 }

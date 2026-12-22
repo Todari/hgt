@@ -3,8 +3,6 @@
 import type { ReactNode } from "react";
 import { css, cx } from "_panda/css";
 
-const BRAND_RED = "#ff4f3f";
-
 /** Quiet content card. Brand emphasis belongs to selected controls and CTAs. */
 export function StepCard({
   children,
@@ -18,8 +16,7 @@ export function StepCard({
       className={cx(
         css({
           background: "var(--content-surface)",
-          border: "1px solid var(--content-border)",
-          borderRadius: "18px",
+          borderRadius: "vessel",
           boxShadow: "var(--content-shadow)",
           padding: "4",
         }),
@@ -51,7 +48,13 @@ export function FieldHeader({
       })}
     >
       <div className={css({ minWidth: 0 })}>
-        <h2 className={css({ color: "ink.950", fontSize: "md", fontWeight: "bold" })}>
+        <h2
+          className={css({
+            color: "ink.950",
+            fontSize: "md",
+            fontWeight: "bold",
+          })}
+        >
           {title}
         </h2>
         {helper && (
@@ -68,14 +71,22 @@ export function FieldHeader({
         )}
       </div>
       {trailing && (
-        <span className={css({ flexShrink: 0, marginTop: "0.5" })}>{trailing}</span>
+        <span className={css({ flexShrink: 0, marginTop: "0.5" })}>
+          {trailing}
+        </span>
       )}
     </div>
   );
 }
 
 /** Live counter pill, e.g. "3개 선택됨" — turns coral once a value is chosen. */
-export function CountPill({ count, suffix = "개 선택됨" }: { count: number; suffix?: string }) {
+export function CountPill({
+  count,
+  suffix = "개 선택됨",
+}: {
+  count: number;
+  suffix?: string;
+}) {
   return (
     <span
       className={css({
@@ -88,7 +99,7 @@ export function CountPill({ count, suffix = "개 선택됨" }: { count: number; 
         fontWeight: "black",
         whiteSpace: "nowrap",
         color: count > 0 ? "primary.700" : "ink.500",
-        background: count > 0 ? "rgba(255,79,63,.12)" : "rgba(17,17,15,.06)",
+        background: count > 0 ? "primary.50" : "ink.50",
         border: "1px solid transparent",
       })}
     >
@@ -123,21 +134,19 @@ export function Pill({
         display: "inline-flex",
         alignItems: "center",
         minHeight: "44px",
-        paddingX: "4",
-        borderRadius: "14px",
-        fontSize: "sm",
-        fontWeight: "bold",
+        paddingX: "3.5",
+        borderRadius: "control",
+        fontSize: "14px",
+        fontWeight: "semibold",
         whiteSpace: "nowrap",
         cursor: disabled ? "not-allowed" : "pointer",
-        color: "ink.950",
-        background: selected ? "rgba(255,79,63,.13)" : "rgba(255,252,247,.82)",
+        color: selected ? "white" : "ink.700",
+        background: selected ? "primary.600" : "surface.card",
         border: "1px solid",
-        borderColor: selected ? "primary.400" : "rgba(54,45,40,.14)",
-        boxShadow: selected
-          ? "0 6px 16px rgba(217,54,41,.10), inset 0 1px 0 rgba(255,255,255,.8)"
-          : "none",
+        borderColor: selected ? "primary.600" : "surface.hairline",
         opacity: disabled ? 0.4 : 1,
-        transition: "background 140ms ease, box-shadow 140ms ease, opacity 140ms ease",
+        transition:
+          "background 140ms ease, box-shadow 140ms ease, opacity 140ms ease",
         _active: { transform: disabled ? "none" : "scale(0.97)" },
       })}
     >
@@ -149,7 +158,9 @@ export function Pill({
 /** A wrapping row of pills. */
 export function PillRow({ children }: { children: ReactNode }) {
   return (
-    <div className={css({ display: "flex", flexWrap: "wrap", gap: "2" })}>{children}</div>
+    <div className={css({ display: "flex", flexWrap: "wrap", gap: "2" })}>
+      {children}
+    </div>
   );
 }
 
@@ -169,6 +180,7 @@ export function SegmentedTabs({
   return (
     <div
       role="tablist"
+      aria-label="키워드 분류"
       className={css({
         display: "flex",
         gap: "0.5",
@@ -180,7 +192,7 @@ export function SegmentedTabs({
         "&::-webkit-scrollbar": { display: "none" },
       })}
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const isActive = tab.key === active;
         return (
           <button
@@ -188,21 +200,54 @@ export function SegmentedTabs({
             role="tab"
             type="button"
             aria-selected={isActive}
-            onClick={() => onSelect(tab.key)}
+            aria-label={
+              tab.count ? `${tab.label} ${tab.count}개 선택됨` : tab.label
+            }
+            tabIndex={isActive ? 0 : -1}
+            onClick={(event) => {
+              event.currentTarget.scrollIntoView({
+                block: "nearest",
+                inline: "nearest",
+              });
+              onSelect(tab.key);
+            }}
+            onKeyDown={(event) => {
+              const last = tabs.length - 1;
+              const next = {
+                ArrowLeft: index === 0 ? last : index - 1,
+                ArrowRight: index === last ? 0 : index + 1,
+                Home: 0,
+                End: last,
+              }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              const target =
+                event.currentTarget.parentElement?.querySelectorAll("button")[
+                  next
+                ];
+              target?.focus();
+              target?.click();
+            }}
             className={css({
-              flex: "0 0 auto",
+              flex: "1 0 auto",
+              justifyContent: "center",
               display: "inline-flex",
               alignItems: "center",
               gap: "1",
               minWidth: "44px",
               minHeight: "44px",
-              paddingX: "2.5",
+              paddingX: "2",
+              "@media (max-width: 449px)": {
+                paddingX: "0.5",
+                gap: "0.5",
+                fontSize: "12px",
+              },
               borderRadius: "capsule",
               fontSize: "13px",
-              fontWeight: isActive ? "black" : "bold",
+              fontWeight: isActive ? "bold" : "medium",
               whiteSpace: "nowrap",
-              color: isActive ? "ink.950" : "ink.500",
-              background: isActive ? "rgba(255,252,247,.94)" : "transparent",
+              color: isActive ? "ink.950" : "ink.700",
+              background: isActive ? "surface.card" : "transparent",
               boxShadow: isActive ? "0 3px 10px rgba(73,48,38,.08)" : "none",
               transition: "background 140ms ease, color 140ms ease",
             })}
@@ -210,6 +255,7 @@ export function SegmentedTabs({
             {tab.label}
             {tab.count !== undefined && tab.count > 0 && (
               <span
+                aria-hidden="true"
                 className={css({
                   display: "inline-flex",
                   alignItems: "center",
@@ -221,7 +267,13 @@ export function SegmentedTabs({
                   fontSize: "10px",
                   fontWeight: "black",
                   color: "white",
-                  background: BRAND_RED,
+                  background: "primary.600",
+                  "@media (max-width: 379px)": {
+                    minWidth: "5px",
+                    height: "5px",
+                    padding: "0",
+                    fontSize: "0",
+                  },
                   border: "none",
                 })}
               >

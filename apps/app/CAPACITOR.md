@@ -8,7 +8,7 @@ the `ios/` + `android/` native projects (`cap add`), the Firebase client setup, 
 the web/backend push code. Apple/Firebase Console credentials are the remaining
 external setup; see the runbook below.
 
-## Status (native build + Firebase pass — 2026-08-03)
+## Status (2026-12-21)
 
 Capacitor core/cli/ios/android are **8.6.2** (migrated 6 → 7 → 8 on 2026-11-23
 with `cap migrate`).
@@ -39,10 +39,13 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradle
 - **`components/native/NativeBridge.tsx`** — `"use client"`, mounted once in
   `providers.tsx`, **no-op on web** (every effect bails via
   `Capacitor.isNativePlatform()`):
-  - Android hardware **back button**: `App.addListener('backButton')` →
+  - The chat safety sheet consumes Android back before the route handler.
+    The default `App.addListener('backButton')` calls
     `router.back()` when there is in-app history and we're not on a top-level
     route (`/home`, `/signin`, `/`); otherwise `App.minimizeApp()`.
-  - **StatusBar**: `setStyle(Light)`, plus `setOverlaysWebView({ overlay: false })`
+  - The native WebView starts with the HGT paper background. Both `SystemBars`
+    and `StatusBar` start in `LIGHT` style for dark icons, including when Android
+    uses a dark system theme. `NativeBridge` applies `setStyle(Light)`, plus `setOverlaysWebView({ overlay: false })`
     on Android. With `targetSdk 36` that overlay call only still applies on
     Android ≤ 14 devices: Android 15+ enforces edge-to-edge, so the WebView is
     drawn under the status/navigation bars and Capacitor 8's core `SystemBars`
@@ -66,13 +69,12 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradle
   `AppDelegate`, maps the APNs token to an FCM registration token, and forwards
   it to the Capacitor push plugin. `App.entitlements` and the Xcode Push
   Notifications capability are versioned.
-- **Push re-registration** — `components/push/PushBootstrap.tsx` re-registers a
-  previously opted-in device after login/session rotation, keeping the backend
-  token association current.
-- **next.config.js native API gate**: a Capacitor build now fails when
-  `NEXT_PUBLIC_API_URL` is missing or points at localhost, instead of shipping a
-  bundle that cannot work on a real phone. Simulator-only builds must also set
-  `CAPACITOR_ALLOW_LOCAL_API=true`.
+- **Push registration** — `PushBootstrap` refreshes an opted-in device within
+  the current session. Turning notifications off removes the token from the
+  API first. Session rotation and logout clear push registrations, so a fresh
+  login requires opt-in. Account deletion cascades to device tokens.
+- **Native API URL** — `next.config.js` requires a deployed HTTPS origin.
+  Use `CAPACITOR_ALLOW_LOCAL_API=true` only for local simulator work.
 - **Builds verified** (on Capacitor 8, 2026-11-23): production API Capacitor
   export + `cap sync` ✓, an unsigned iOS Simulator Xcode build with Firebase
   Messaging ✓ (Xcode 27.2), and Android `assembleDebug` ✓ (JDK 21, merged
@@ -83,7 +85,22 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradle
   launch, demo login, native tab bar, keyboard, back button, resume all pass.
   Push registration is still unverified (needs a paid Apple Developer team).
 
-**Still requires account/console setup:**
+**Local regression checks (2026-12-21)**
+
+- iPhone Duo in Simulator with the hinge closed and open. UIKit places the
+  tab bar on the side. `HGTBridgeViewController` uses UIKit hit testing and
+  passes through the empty controller content to the WebView. Home, chats,
+  settings, the chat menu and the composer were exercised with local fixtures.
+  Body padding owns all four safe areas. Fixed controls account for the left
+  and right insets explicitly.
+- iPhone Pro Max in Simulator. Verified sign-in, onboarding, chat, safety actions
+  and the bottom tab bar. Android 14 and 16 emulators used system dark mode.
+  Android 16 also covered expired sessions, registration, app back and logout.
+- The local WebView can serve the root HTML on a full reload of an extensionless
+  URL. Use `restartAtSignIn()` for an auth reset. Retry failed data requests
+  within the current route.
+
+**Still requires account/console setup or physical hardware:**
 
 1. **Apple signing/profile refresh** — enable Push Notifications for the
    `com.todari.hgt` App ID in Apple Developer using team `WNMJ4J8S4S`, then
@@ -96,12 +113,10 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradle
    restart `hgt-api`. Do not commit the service-account JSON.
 4. **Physical-device delivery test** — rebuild/install after steps 1–3, log in,
    allow notifications, and send a message from the matched account.
-5. **Icons / splash** — generate with `@capacitor/assets` (not yet run).
-6. **Capacitor 8 device QA** — the migration is only build-verified. On real
-   devices check: Android edge-to-edge layout (status bar / gesture + 3-button
-   nav insets, Android 14 vs 15+), Android keyboard over the chat composer, iOS
-   launch through the scene delegate with the native tab bar, iOS keyboard
-   resize, and push registration on both platforms.
+5. **Launch and keyboard** — verify an uncached launch on physical iOS after
+   reboot with the 2048 px launch image. Check composer focus, 16 px text and
+   keyboard resizing, Android navigation modes and the current tab bar on a
+   physical phone. Icons and splash artwork are already in the projects.
 
 ## Build & run
 
@@ -127,9 +142,9 @@ your Mac's `localhost`. Set it for your target before building:
 | Target | NEXT_PUBLIC_API_URL |
 | ------ | ------------------- |
 | iOS Simulator | `http://localhost:8080` plus `CAPACITOR_ALLOW_LOCAL_API=true` |
-| Android Emulator | `http://10.0.2.2:8080` (host alias) |
-| Physical device (same Wi-Fi) | `http://<your-mac-LAN-IP>:8080` |
-| Production | `https://<deployed-backend>` |
+| Android Emulator | `http://10.0.2.2:8080` plus `CAPACITOR_ALLOW_LOCAL_API=true` (see Android note below) |
+| Physical device | A reachable HTTPS staging origin |
+| Production | `https://api.hgt.todari.dev` |
 
 ```bash
 CAPACITOR_ALLOW_LOCAL_API=true NEXT_PUBLIC_API_URL=http://10.0.2.2:8080 \
@@ -150,10 +165,10 @@ The backend already allows the Capacitor origins (`capacitor://localhost`,
   `src/lib/push.ts` requests permission, registers the device token to the backend
   (`api.registerDevice`) after login, and deep-links on notification tap.
 - Backend DONE: tokens stored in `device_tokens`; FCM sent on new match + new chat
-  message (`apps/api/src/push/send.ts`) — a logged no-op until
+  message (`apps/api/src/push/send.ts`) — disabled until
   `FIREBASE_SERVICE_ACCOUNT` is set on the server.
 - Native client DONE: `cap sync`, Firebase config files, FirebaseMessaging pod,
-  AppDelegate FCM bridge, and iOS entitlement/capability are all versioned.
+  AppDelegate FCM bridge, and iOS entitlement/capability are configured. Keep native Firebase files out of Git.
 - External credentials PENDING: Apple provisioning/profile refresh, APNs key
   upload to Firebase, and the API server service account.
 

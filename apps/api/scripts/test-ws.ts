@@ -5,12 +5,19 @@
  *   pnpm --filter api exec tsx scripts/test-ws.ts
  */
 import "dotenv/config";
+import { AGE_RECHECK_REQUIRED } from "@hgt-client/contract";
 import { eq, inArray, like } from "drizzle-orm";
+import { WebSocket } from "ws"; // Node 20 has no global WebSocket
 import { db } from "../src/db/client";
 import { users, keywords, matchRounds } from "../src/db/schema";
 import { runWeeklyMatch } from "../src/matching/engine";
 
-const BASE = "http://localhost:8080";
+const BASE = process.env.HGT_QA_BASE ?? "http://localhost:8080";
+for (const url of [BASE, process.env.DATABASE_URL!]) {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)) {
+    throw new Error("Run WebSocket checks only against a disposable local API and database.");
+  }
+}
 const PREFIX = "TESTWS_";
 // Isolated PAST Monday — never touches the live (current-week) round.
 const WEEK = "2020-01-13";
@@ -27,20 +34,13 @@ const j = async (r: Response) => {
   }
 };
 
-interface WSLike {
-  addEventListener(type: string, cb: (evt: { data?: string }) => void, opts?: { once?: boolean }): void;
-  send(data: string): void;
-  close(): void;
-}
-const WebSocketCtor = (globalThis as unknown as { WebSocket: new (url: string) => WSLike }).WebSocket;
-
 async function cleanup() {
   await db.delete(matchRounds).where(eq(matchRounds.weekStart, WEEK));
   await db.delete(users).where(like(users.studentId, `${PREFIX}%`));
 }
 
 /** Next event of the given type — skips the app-level `ping` heartbeat. */
-function nextEvent(ws: WSLike, type: string, timeoutMs: number): Promise<any> {
+function nextEvent(ws: WebSocket, type: string, timeoutMs: number): Promise<any> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("WS message timeout")), timeoutMs);
     ws.addEventListener("message", (evt) => {
@@ -61,8 +61,8 @@ async function main() {
     return k.id;
   };
 
-  const m = (await db.insert(users).values({ studentId: `${PREFIX}M`, name: "남", gender: true, age: 25, major: "A과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_M }).returning())[0]!;
-  const f = (await db.insert(users).values({ studentId: `${PREFIX}F`, name: "여", gender: false, age: 24, major: "B과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_F }).returning())[0]!;
+  const m = (await db.insert(users).values({ studentId: `${PREFIX}M`, name: "남", gender: true, age: 25, ageVerifiedAt: new Date(), major: "A과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_M }).returning())[0]!;
+  const f = (await db.insert(users).values({ studentId: `${PREFIX}F`, name: "여", gender: false, age: 24, ageVerifiedAt: new Date(), major: "B과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_F }).returning())[0]!;
   await fetch(`${BASE}/me/profile`, { method: "PUT", headers: authed(SESS_M), body: JSON.stringify({ selfKeywordIds: [kid("게임")], idealKeywordIds: [kid("영화감상")] }) });
   await fetch(`${BASE}/me/profile`, { method: "PUT", headers: authed(SESS_F), body: JSON.stringify({ selfKeywordIds: [kid("영화감상")], idealKeywordIds: [kid("게임")] }) });
 
@@ -75,8 +75,20 @@ async function main() {
   const convs = await fetch(`${BASE}/conversations`, { headers: authed(SESS_M) }).then(j);
   const convId = convs.data[0].id as string;
 
-  // F connects
-  const ws = new WebSocketCtor(`ws://localhost:8080/ws?token=${SESS_F}`);
+  const socketUrl = `${BASE.replace(/^http/, "ws")}/ws?token=${SESS_F}`;
+  await db.update(users).set({ ageVerifiedAt: null }).where(eq(users.id, f.id));
+  const legacy = new WebSocket(socketUrl);
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Expected a re-verification close")), 5000);
+    legacy.addEventListener("close", ({ code, reason }) => {
+      clearTimeout(timer);
+      if (code === 1008 && reason === AGE_RECHECK_REQUIRED) resolve();
+      else reject(new Error("Missing age check on WebSocket handshake"));
+    }, { once: true });
+  });
+  console.log("  ✅ 기존 세션은 재인증 전 실시간 연결 거절");
+  await db.update(users).set({ ageVerifiedAt: new Date() }).where(eq(users.id, f.id));
+  const ws = new WebSocket(socketUrl);
   await new Promise<void>((res, rej) => {
     const t = setTimeout(() => rej(new Error("WS open timeout")), 5000);
     ws.addEventListener("open", () => { clearTimeout(t); res(); }, { once: true });

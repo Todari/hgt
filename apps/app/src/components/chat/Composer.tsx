@@ -117,6 +117,7 @@ export function Composer({
           aria-label="메시지 입력"
           className={css({
             flex: 1,
+            minWidth: 0,
             minHeight: "44px",
             maxHeight: `${MAX_HEIGHT}px`,
             // 28px outer radius - 4px shell padding = 24px.
@@ -128,15 +129,15 @@ export function Composer({
             fontSize: "16px",
             lineHeight: "1.5",
             resize: "none",
-            background: "rgba(255,250,240,.38)",
+            background: "rgba(255,255,255,.7)",
             border: "1px solid",
             borderColor: "rgba(255,255,255,.48)",
             _focusVisible: {
               outline: "none",
               borderColor: "primary.300",
-              boxShadow: "0 0 0 3px rgba(255,107,95,.14)",
+              boxShadow: "0 0 0 3px rgba(255,79,63,.14)",
             },
-            _placeholder: { color: "ink.300" },
+            _placeholder: { color: "ink.500" },
           })}
         />
         <button
@@ -152,18 +153,12 @@ export function Composer({
             flexShrink: 0,
             borderRadius: "50%",
             color: "white",
-            background:
-              "linear-gradient(145deg, rgba(255,125,108,.94), rgba(217,54,41,.94))",
-            boxShadow:
-              "0 7px 18px rgba(217,54,41,.24), inset 0 1px 0 rgba(255,255,255,.48)",
-            border: "1px solid",
-            borderColor: "rgba(255,255,255,.54)",
+            background: "primary.600",
             cursor: "pointer",
             transition: "transform 120ms ease, opacity 120ms ease",
             _disabled: {
               opacity: 0.42,
               cursor: "not-allowed",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,.28)",
             },
             _active: { transform: canSend ? "scale(0.92)" : "none" },
           })}

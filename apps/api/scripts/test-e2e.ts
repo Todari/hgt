@@ -15,7 +15,12 @@ import { db } from "../src/db/client";
 import { users, keywords, matchRounds } from "../src/db/schema";
 import { runWeeklyMatch } from "../src/matching/engine";
 
-const BASE = "http://localhost:8080";
+const BASE = process.env.HGT_QA_BASE ?? "http://localhost:8080";
+for (const url of [BASE, process.env.DATABASE_URL!]) {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)) {
+    throw new Error("Run e2e checks only against a disposable local API and database.");
+  }
+}
 const PREFIX = "TESTE2E_";
 // Isolated PAST Monday — never touches the live (current-week) round, so
 // /me/match surfaces this round as `previous`.
@@ -71,10 +76,10 @@ async function main() {
 
   // 1) two registered students (the match pool) with injected sessions
   const m = (
-    await db.insert(users).values({ studentId: `${PREFIX}M`, name: "이지훈", gender: true, age: 24, major: "기계공학과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_M }).returning()
+    await db.insert(users).values({ studentId: `${PREFIX}M`, name: "이지훈", gender: true, age: 24, ageVerifiedAt: new Date(), major: "기계공학과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_M }).returning()
   )[0]!;
   const f = (
-    await db.insert(users).values({ studentId: `${PREFIX}F`, name: "박서연", gender: false, age: 23, major: "시각디자인과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_F }).returning()
+    await db.insert(users).values({ studentId: `${PREFIX}F`, name: "박서연", gender: false, age: 23, ageVerifiedAt: new Date(), major: "시각디자인과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_F }).returning()
   )[0]!;
   check("2. 상대 풀 구성 (학생 2명 등록)", Boolean(m) && Boolean(f));
 
@@ -111,10 +116,12 @@ async function main() {
   const matchF = await fetch(`${BASE}/me/match`, { headers: authed(SESS_F) }).then(j);
   check("6. 매칭 결과 (GET /me/match) — 남→박서연", matchM.body?.data?.previous?.partner?.name === "박서연");
   check("7. 매칭 결과 (GET /me/match) — 여→이지훈", matchF.body?.data?.previous?.partner?.name === "이지훈");
-  console.log(`     → 매칭: 이지훈 ↔ 박서연  (점수 ${matchM.body?.data?.previous?.score})`);
+  check("8. 내부 매칭 점수 비공개", [matchM, matchF].every((result) =>
+    result.body?.data?.previous && !("score" in result.body.data.previous),
+  ));
 
   await cleanup();
-  console.log(pass ? "\n🎉 E2E 전 구간 통과 — 로그인→프로필→매칭→상대확인" : "\n❌ E2E 일부 실패");
+  console.log(pass ? "\n🎉 프로필→매칭→상대 확인 통과" : "\n❌ E2E 일부 실패");
   process.exit(pass ? 0 : 1);
 }
 

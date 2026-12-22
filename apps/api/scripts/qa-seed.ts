@@ -26,8 +26,8 @@ async function main() {
     return k.id;
   };
 
-  const m = (await db.insert(users).values({ studentId: `${PREFIX}M`, name: "이태훈", gender: true, age: 24, major: "컴퓨터공학과", description: "음악과 영화를 좋아하는 공대생입니다. 주말엔 카페 투어 다녀요.", explore: true, canCc: true, academicStatus: "재학", session: SM }).returning())[0]!;
-  const f = (await db.insert(users).values({ studentId: `${PREFIX}F`, name: "박서연", gender: false, age: 23, major: "시각디자인과", description: "그림 그리고 전시 보러 다니는 걸 좋아해요.", explore: true, canCc: true, academicStatus: "재학", session: SF }).returning())[0]!;
+  const m = (await db.insert(users).values({ studentId: `${PREFIX}M`, name: "이태훈", gender: true, age: 24, ageVerifiedAt: new Date(), major: "컴퓨터공학과", description: "음악과 영화를 좋아하는 공대생입니다. 주말엔 카페 투어 다녀요.", explore: true, canCc: true, academicStatus: "재학", session: SM }).returning())[0]!;
+  const f = (await db.insert(users).values({ studentId: `${PREFIX}F`, name: "박서연", gender: false, age: 23, ageVerifiedAt: new Date(), major: "시각디자인과", description: "그림 그리고 전시 보러 다니는 걸 좋아해요.", explore: true, canCc: true, academicStatus: "재학", session: SF }).returning())[0]!;
   await fetch(`${BASE}/me/profile`, { method: "PUT", headers: authed(SM), body: JSON.stringify({ selfKeywordIds: [kid("게임"), kid("영화감상"), kid("음악감상")], idealKeywordIds: [kid("감성적인"), kid("그림")], targetMinAge: 20, targetMaxAge: 26, agreedToTerms: true }) });
   await fetch(`${BASE}/me/profile`, { method: "PUT", headers: authed(SF), body: JSON.stringify({ selfKeywordIds: [kid("감성적인"), kid("그림"), kid("영화감상")], idealKeywordIds: [kid("게임"), kid("음악감상")], agreedToTerms: true }) });
 

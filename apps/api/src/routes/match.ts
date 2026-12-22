@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import type { MatchPartner, MatchResult, MyMatchResponse } from "@hgt-client/contract";
 import { db } from "../db/client";
+import { verifiedAdult } from "../db/verified-member";
 import {
   matches,
   matchRounds,
@@ -41,7 +42,7 @@ async function resolvePartnerProperties(partner: DbUser): Promise<MatchPartner["
   const slots = [
     ["height", partner.heightId],
     ["smoke", partner.smokeId],
-    ["religion", partner.religionId],
+    ["religion", partner.sensitiveConsentAt ? partner.religionId : null],
     ["mbti", partner.mbtiId],
   ] as const;
   const ids = slots.map(([, id]) => id).filter((id): id is string => id !== null);
@@ -69,7 +70,7 @@ async function buildMatchResult(me: DbUser, row: MatchRow): Promise<MatchResult 
   const partnerId = row.maleUserId === me.id ? row.femaleUserId : row.maleUserId;
   if (await isBlocked(me.id, partnerId)) return null;
 
-  const [partner] = await db.select().from(users).where(eq(users.id, partnerId)).limit(1);
+  const [partner] = await db.select().from(users).where(and(eq(users.id, partnerId), verifiedAdult)).limit(1);
   if (!partner) return null;
 
   const [mine, theirs, partnerProperties, conv] = await Promise.all([
@@ -142,11 +143,11 @@ matchRoutes.get("/me/match", async (c) => {
     }
   }
 
-  // Has this KST week's round actually run? (round row created at match time.)
+  // A review fixture may have created a pending round before Monday 19:00.
   const [revealedRow] = await db
     .select({ id: matchRounds.id })
     .from(matchRounds)
-    .where(eq(matchRounds.weekStart, thisWeek))
+    .where(and(eq(matchRounds.weekStart, thisWeek), eq(matchRounds.status, "completed")))
     .limit(1);
 
   const response: MyMatchResponse = {

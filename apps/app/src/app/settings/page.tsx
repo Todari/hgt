@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import type { BlockedUser, MeProfile } from "@hgt-client/contract";
 import { css } from "_panda/css";
 import { AppShell } from "@/components/shell/AppShell";
-import { Ambient } from "@/components/ui/Ambient";
+import { AccountSection } from "@/components/settings/AccountSection";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { OfflineBanner } from "@/components/ui/status";
 import { LegalDocument } from "@/components/legal/LegalDocument";
 import {
@@ -15,7 +16,7 @@ import {
   SettingsSection,
   SettingsToggleRow,
 } from "@/components/settings/SettingsList";
-import { PRIVACY_POLICY, TERMS_OF_SERVICE, TERMS_VERSION } from "@/content/legal";
+import { PRIVACY_POLICY, TERMS_OF_SERVICE } from "@/content/legal";
 import { api, ApiError } from "@/lib/api";
 import {
   disablePush,
@@ -23,10 +24,16 @@ import {
   getStoredPushToken,
   isNativePushAvailable,
 } from "@/lib/push";
-import { clearSession, getSession } from "@/lib/session";
+import { getSession } from "@/lib/session";
 
 /** Inline feedback line shared by the toggle/account sections. */
-function Notice({ tone, children }: { tone: "info" | "error"; children: string }) {
+function Notice({
+  tone,
+  children,
+}: {
+  tone: "info" | "error";
+  children: string;
+}) {
   return (
     <p
       role={tone === "error" ? "alert" : undefined}
@@ -62,7 +69,9 @@ function MatchingSection({
       const next = await api.updateProfile(session, { [field]: value });
       onChange({ explore: next.explore, canCc: next.canCc });
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : "설정을 바꾸지 못했어요.");
+      setNotice(
+        err instanceof ApiError ? err.message : "설정을 바꾸지 못했어요.",
+      );
     } finally {
       setBusy(null);
     }
@@ -110,7 +119,7 @@ function NotificationSection({ session }: { session: string }) {
             : "알림을 켜지 못했어요. 기기 설정에서 알림 권한을 확인해주세요.",
         );
       } else {
-        await disablePush();
+        await disablePush(session);
         setEnabled(false);
         setNotice("알림을 껐어요.");
       }
@@ -166,16 +175,23 @@ function BlockedSection({ session }: { session: string }) {
     setNotice(null);
     try {
       await api.unblockUser(session, userId);
-      setBlocked((curr) => (curr ? curr.filter((b) => b.userId !== userId) : curr));
+      setBlocked((curr) =>
+        curr ? curr.filter((b) => b.userId !== userId) : curr,
+      );
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : "차단을 해제하지 못했어요.");
+      setNotice(
+        err instanceof ApiError ? err.message : "차단을 해제하지 못했어요.",
+      );
     } finally {
       setBusyId(null);
     }
   }
 
   return (
-    <SettingsSection title="차단한 사용자" footer="차단을 해제하면 다시 매칭·대화가 가능해져요.">
+    <SettingsSection
+      title="차단한 사용자"
+      footer="차단을 해제하면 다시 매칭·대화가 가능해져요."
+    >
       {blocked.map((b) => (
         <SettingsButtonRow
           key={b.userId}
@@ -183,7 +199,13 @@ function BlockedSection({ session }: { session: string }) {
           onClick={() => void unblock(b.userId)}
           disabled={busyId != null}
           trailing={
-            <span className={css({ color: busyId === b.userId ? "ink.500" : "primary.700", fontSize: "sm", fontWeight: "bold" })}>
+            <span
+              className={css({
+                color: busyId === b.userId ? "ink.500" : "primary.700",
+                fontSize: "sm",
+                fontWeight: "bold",
+              })}
+            >
               {busyId === b.userId ? "해제 중..." : "차단 해제"}
             </span>
           }
@@ -200,7 +222,11 @@ function LegalSection({ termsAgreedAt }: { termsAgreedAt: string | null }) {
   return (
     <SettingsSection
       title="약관"
-      footer={`약관 버전 ${TERMS_VERSION} · ${termsAgreedAt ? "동의 완료" : "동의 필요"}`}
+      footer={
+        termsAgreedAt
+          ? `약관 동의일 ${new Date(termsAgreedAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}`
+          : "동의 필요"
+      }
     >
       <SettingsButtonRow
         label="이용약관"
@@ -208,93 +234,19 @@ function LegalSection({ termsAgreedAt }: { termsAgreedAt: string | null }) {
       />
       <SettingsButtonRow
         label="개인정보처리방침"
-        onClick={() => setOpen((value) => (value === "privacy" ? null : "privacy"))}
+        onClick={() =>
+          setOpen((value) => (value === "privacy" ? null : "privacy"))
+        }
       />
       {open && (
-        <div className={css({ padding: "4", background: "rgba(10,17,24,.02)" })}>
-          <LegalDocument markdown={open === "terms" ? TERMS_OF_SERVICE : PRIVACY_POLICY} />
+        <div
+          className={css({ padding: "4", background: "rgba(10,17,24,.02)" })}
+        >
+          <LegalDocument
+            markdown={open === "terms" ? TERMS_OF_SERVICE : PRIVACY_POLICY}
+          />
         </div>
       )}
-    </SettingsSection>
-  );
-}
-
-function AccountSection({ session }: { session: string }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState<"logout" | "delete" | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  async function clearAndLeave() {
-    // Best-effort device-token cleanup so the backend stops pushing here.
-    await disablePush();
-    clearSession();
-    router.replace("/signin");
-  }
-
-  async function onLogout() {
-    setBusy("logout");
-    setNotice(null);
-    try {
-      try {
-        await api.logout(session, getStoredPushToken() ?? undefined);
-      } catch {
-        /* session may already be dead — proceed with local logout */
-      }
-      await clearAndLeave();
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function onDelete() {
-    // Two-step: an explicit confirm dialog, then a type-to-confirm prompt.
-    const confirmed = window.confirm(
-      "회원 탈퇴하면 계정·매칭·대화 기록이 모두 삭제되고 되돌릴 수 없어요. 계속하시겠어요?",
-    );
-    if (!confirmed) return;
-
-    const typed = window.prompt('탈퇴를 진행하려면 "탈퇴"라고 입력해주세요.');
-    if (typed?.trim() !== "탈퇴") {
-      if (typed != null) setNotice("입력이 일치하지 않아 탈퇴를 취소했어요.");
-      return;
-    }
-
-    setBusy("delete");
-    setNotice(null);
-    try {
-      await api.deleteAccount(session);
-      await clearAndLeave();
-    } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : "회원 탈퇴에 실패했어요.");
-      setBusy(null);
-    }
-  }
-
-  return (
-    <SettingsSection title="계정">
-      <SettingsButtonRow
-        label="로그아웃"
-        onClick={() => void onLogout()}
-        disabled={busy != null}
-        trailing={
-          busy === "logout" ? (
-            <span className={css({ color: "ink.500", fontSize: "sm" })}>처리 중...</span>
-          ) : undefined
-        }
-      />
-      <SettingsButtonRow
-        label="회원 탈퇴"
-        description="계정과 모든 기록을 영구 삭제해요."
-        danger
-        onClick={() => void onDelete()}
-        disabled={busy != null}
-        trailing={
-          busy === "delete" ? (
-            <span className={css({ color: "primary.700", fontSize: "sm" })}>처리 중...</span>
-          ) : undefined
-        }
-      />
-      {notice && <Notice tone="error">{notice}</Notice>}
     </SettingsSection>
   );
 }
@@ -323,7 +275,9 @@ export default function SettingsPage() {
         setMe(profile);
       } catch (err) {
         if (!active) return;
-        setError(err instanceof ApiError ? err.message : "설정을 불러오지 못했어요.");
+        setError(
+          err instanceof ApiError ? err.message : "설정을 불러오지 못했어요.",
+        );
       } finally {
         if (active) setLoading(false);
       }
@@ -335,85 +289,105 @@ export default function SettingsPage() {
   }, [router]);
 
   return (
-    <>
-      <Ambient />
-      <AppShell>
-        <div
-          className={css({
-            position: "relative",
-            zIndex: 1,
-            display: "flex",
-            flexDirection: "column",
-            gap: "5",
-          })}
-        >
-          <header className={css({ minHeight: "44px", paddingX: "1", paddingTop: "2" })}>
-            <h1 className={css({ color: "ink.950", fontSize: "2xl", fontWeight: "black" })}>설정</h1>
-          </header>
+    <AppShell>
+      <div
+        className={css({
+          position: "relative",
+          zIndex: 1,
+          display: "flex",
+          flexDirection: "column",
+          gap: "5",
+        })}
+      >
+        <ScreenHeader>설정</ScreenHeader>
+        <OfflineBanner />
 
-          <OfflineBanner />
-
-          {error && (
-            <div
-              role="alert"
+        {error && (
+          <div
+            role="alert"
+            className={css({
+              borderRadius: "18px",
+              border: "1px solid",
+              borderColor: "primary.200",
+              background: "primary.50",
+              paddingX: "4",
+              paddingY: "3",
+            })}
+          >
+            <p
               className={css({
-                borderRadius: "18px",
-                border: "1px solid",
-                borderColor: "primary.200",
-                background: "primary.50",
-                paddingX: "4",
-                paddingY: "3",
+                color: "primary.900",
+                fontSize: "sm",
+                fontWeight: "bold",
+                lineHeight: "1.6",
               })}
             >
-              <p className={css({ color: "primary.900", fontSize: "sm", fontWeight: "bold", lineHeight: "1.6" })}>
-                {error}
-              </p>
-            </div>
-          )}
-
-          {loading ? (
-            <p className={css({ paddingX: "1", color: "ink.500", fontSize: "sm", fontWeight: "bold" })}>
-              설정을 불러오는 중이에요.
+              {error}
             </p>
-          ) : me && session ? (
-            <div className={css({ display: "flex", flexDirection: "column", gap: "5" })}>
-              <SettingsSection title="프로필">
-                <SettingsInfoRow
-                  label={me.name}
-                  description={`${me.major} · ${me.age}세`}
-                />
-                <SettingsLinkRow
-                  href="/onboarding"
-                  label="프로필 수정"
-                  description="키워드·자기소개·선호 조건을 바꿔요."
-                />
-              </SettingsSection>
+          </div>
+        )}
 
-              <MatchingSection
-                session={session}
-                me={me}
-                onChange={(patch) => setMe((current) => (current ? { ...current, ...patch } : current))}
+        {loading ? (
+          <p
+            className={css({
+              paddingX: "1",
+              color: "ink.500",
+              fontSize: "sm",
+              fontWeight: "bold",
+            })}
+          >
+            설정을 불러오는 중이에요.
+          </p>
+        ) : me && session ? (
+          <div
+            className={css({
+              display: "flex",
+              flexDirection: "column",
+              gap: "5",
+            })}
+          >
+            <SettingsSection title="프로필">
+              <SettingsInfoRow
+                label={me.name}
+                description={`${me.major} · ${me.age}세`}
               />
+              <SettingsLinkRow
+                href="/onboarding"
+                label="프로필 수정"
+                description="키워드·자기소개·선호 조건을 바꿔요."
+              />
+            </SettingsSection>
 
-              {isNativePushAvailable() && <NotificationSection session={session} />}
+            <MatchingSection
+              session={session}
+              me={me}
+              onChange={(patch) =>
+                setMe((current) =>
+                  current ? { ...current, ...patch } : current,
+                )
+              }
+            />
 
-              <SettingsSection title="안전">
-                <SettingsLinkRow
-                  href="/safety"
-                  label="안전 가이드"
-                  description="안전하게 만나기 위한 기본 수칙을 확인해요."
-                />
-              </SettingsSection>
+            {isNativePushAvailable() && (
+              <NotificationSection session={session} />
+            )}
 
-              <BlockedSection session={session} />
+            <SettingsSection title="안전">
+              <SettingsLinkRow
+                href="/safety"
+                label="안전 가이드"
+                description="안전하게 만나기 위한 기본 수칙을 확인해요."
+              />
+            </SettingsSection>
 
-              <LegalSection termsAgreedAt={me.termsAgreedAt} />
+            <BlockedSection session={session} />
 
-              <AccountSection session={session} />
-            </div>
-          ) : null}
-        </div>
-      </AppShell>
-    </>
+            <LegalSection termsAgreedAt={me.termsAgreedAt} />
+
+            <AccountSection session={session} />
+          </div>
+        ) : null}
+      </div>
+    </AppShell>
   );
 }

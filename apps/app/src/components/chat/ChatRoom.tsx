@@ -8,7 +8,8 @@ import type {
   MeProfile,
   PartnerUser,
 } from "@hgt-client/contract";
-import { css, cx } from "_panda/css";
+import { css } from "_panda/css";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Composer } from "@/components/chat/Composer";
 import { Icebreakers } from "@/components/chat/Icebreakers";
 import { mergeMessages, type ChatMessage } from "@/components/chat/lib";
@@ -317,411 +318,294 @@ export function ChatRoom({ conversationId }: { conversationId: string }) {
         inset: 0,
         display: "flex",
         flexDirection: "column",
-        background: "var(--hgt-paper, #f8efec)",
+        paddingTop: "env(safe-area-inset-top)",
+        paddingLeft: "env(safe-area-inset-left)",
+        paddingRight: "env(safe-area-inset-right)",
       })}
     >
-      {/* ---------------- header ---------------- */}
-      <header
-        className={cx(
-          "liquid-chrome",
-          css({
-            flexShrink: 0,
-            display: "flex",
-            alignItems: "center",
-            gap: "2",
-            minHeight: "58px",
-            paddingX: "2.5",
-            paddingTop: "env(safe-area-inset-top)",
-            paddingBottom: "1",
-            borderTop: "none",
-            borderLeft: "none",
-            borderRight: "none",
-            borderBottomColor: "rgba(255,255,255,.7)",
-            borderBottomRadius: "22px",
-            overflow: "hidden",
-          }),
-        )}
-      >
-        <button
-          type="button"
-          aria-label="뒤로"
-          // Always go to the canonical parent: a deep link (push / shared URL)
-          // has an about:blank history entry, so router.back() would dead-end.
-          onClick={() => router.replace("/conversations")}
-          className={cx(
-            "liquid-icon",
-            "liquid-interactive",
-            css({
-              display: "grid",
-              placeItems: "center",
-              width: "44px",
-              height: "44px",
-              flexShrink: 0,
-              borderRadius: "50%",
-              color: "ink.900",
-              cursor: "pointer",
-            }),
-          )}
-        >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
-
+      <div inert={sheetOpen} className={css({ display: "contents" })}>
         <div
           className={css({
-            flex: 1,
-            minWidth: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: "0",
+            flexShrink: 0,
+            width: "100%",
+            maxWidth: "480px",
+            marginX: "auto",
+            paddingX: "4",
+            paddingY: "2",
           })}
         >
-          <div
-            className={css({
-              display: "flex",
-              alignItems: "center",
-              gap: "1.5",
-              minWidth: 0,
-            })}
+          <ScreenHeader
+            onBack={() => router.replace("/conversations")}
+            onOptions={
+              partner && session ? () => setSheetOpen(true) : undefined
+            }
           >
             <span
               className={css({
-                color: "ink.950",
-                fontSize: "md",
-                fontWeight: "black",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "1",
               })}
             >
-              {partner ? partner.name : "대화"}
-            </span>
-            {partner && (
-              <span
-                className={css({
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.5",
-                  flexShrink: 0,
-                  height: "18px",
-                  borderRadius: "capsule",
-                  paddingX: "1.5",
-                  color: "primary.700",
-                  fontSize: "10px",
-                  fontWeight: "black",
-                  background: "primary.50",
-                  border: "1px solid",
-                  borderColor: "primary.100",
-                })}
-              >
+              <span className={css({ truncate: true })}>
+                {partner?.name ?? "대화"}
+              </span>
+              {partner && (
                 <svg
-                  width="9"
-                  height="9"
+                  role="img"
+                  aria-label="학교 인증"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden
+                  className={css({ color: "primary.600", flexShrink: 0 })}
                 >
                   <path
-                    d="M12 2.5 4.5 5.6v5.2c0 4.8 3.2 9.2 7.5 10.7 4.3-1.5 7.5-5.9 7.5-10.7V5.6L12 2.5Z"
-                    fill="#d0463c"
+                    d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z"
+                    fill="currentColor"
                   />
                   <path
-                    d="m8.6 12 2.3 2.3 4.5-4.5"
+                    d="m8.5 11.5 2.5 2.5 4.5-5"
+                    fill="none"
                     stroke="white"
-                    strokeWidth="2.4"
+                    strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>
-                인증
+              )}
+            </span>
+            {partner && (
+              <span
+                className={css({
+                  display: "block",
+                  truncate: true,
+                  color: "ink.500",
+                  fontSize: "12px",
+                  fontWeight: "medium",
+                })}
+              >
+                {partnerSummary(partner)}
               </span>
             )}
-          </div>
-          {partner && (
-            <span
-              className={css({
-                color: "ink.500",
-                fontSize: "11px",
-                fontWeight: "bold",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              })}
-            >
-              {partnerSummary(partner)}
-            </span>
-          )}
+          </ScreenHeader>
+          <OfflineBanner />
         </div>
 
-        {partner && session && (
-          <button
-            type="button"
-            aria-label="대화 옵션"
-            onClick={() => setSheetOpen(true)}
-            className={cx(
-              "liquid-icon",
-              "liquid-interactive",
-              css({
+        {/* ---------------- messages (only this scrolls) ---------------- */}
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          className={css({
+            flex: 1,
+            width: "100%",
+            maxWidth: "480px",
+            marginX: "auto",
+            minHeight: 0,
+            overflowY: "auto",
+            overscrollBehavior: "contain",
+            WebkitOverflowScrolling: "touch",
+          })}
+        >
+          {loadState === "loading" && (
+            <div
+              className={css({
+                height: "100%",
                 display: "grid",
                 placeItems: "center",
-                width: "44px",
-                height: "44px",
-                flexShrink: 0,
-                borderRadius: "50%",
-                color: "ink.700",
-                cursor: "pointer",
-              }),
-            )}
-          >
-            <svg
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden
-            >
-              <circle cx="12" cy="5" r="1.7" />
-              <circle cx="12" cy="12" r="1.7" />
-              <circle cx="12" cy="19" r="1.7" />
-            </svg>
-          </button>
-        )}
-      </header>
-
-      <div
-        className={css({
-          flexShrink: 0,
-          paddingX: "3",
-          maxWidth: "480px",
-          width: "100%",
-          marginX: "auto",
-        })}
-      >
-        <OfflineBanner />
-      </div>
-
-      {/* ---------------- messages (only this scrolls) ---------------- */}
-      <div
-        ref={scrollRef}
-        onScroll={onScroll}
-        className={css({
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          overscrollBehavior: "contain",
-          WebkitOverflowScrolling: "touch",
-        })}
-      >
-        {loadState === "loading" && (
-          <div
-            className={css({
-              height: "100%",
-              display: "grid",
-              placeItems: "center",
-            })}
-          >
-            <p
-              className={css({
-                color: "ink.500",
-                fontSize: "sm",
-                fontWeight: "bold",
               })}
             >
-              대화를 불러오는 중이에요.
-            </p>
-          </div>
-        )}
-
-        {loadState === "error" && (
-          <div
-            className={css({
-              height: "100%",
-              display: "grid",
-              placeItems: "center",
-              paddingX: "8",
-            })}
-          >
-            <div className={css({ textAlign: "center" })}>
               <p
                 className={css({
-                  color: "ink.900",
+                  color: "ink.500",
                   fontSize: "sm",
                   fontWeight: "bold",
-                  lineHeight: "1.7",
                 })}
               >
-                {errorMessage}
+                대화를 불러오는 중이에요.
               </p>
-              <button
-                type="button"
-                onClick={() => router.replace("/conversations")}
-                className={css({
-                  marginTop: "3",
-                  minHeight: "44px",
-                  borderRadius: "capsule",
-                  paddingX: "5",
-                  color: "primary.700",
-                  fontSize: "sm",
-                  fontWeight: "black",
-                  background: "primary.50",
-                  border: "1px solid",
-                  borderColor: "primary.100",
-                  cursor: "pointer",
-                })}
-              >
-                목록으로
-              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {loadState === "ready" && (
-          <>
-            {/* top sentinel for infinite up-scroll */}
-            {hasMore && (
-              <div
-                ref={topSentinelRef}
-                className={css({
-                  display: "grid",
-                  placeItems: "center",
-                  paddingY: "3",
-                })}
-              >
-                <span
-                  className={css({
-                    color: "ink.500",
-                    fontSize: "12px",
-                    fontWeight: "bold",
-                  })}
-                >
-                  {loadingOlder ? "불러오는 중..." : "이전 대화 보기"}
-                </span>
-              </div>
-            )}
-
-            {showIcebreakers && partner ? (
-              <Icebreakers
-                partnerName={partner.name}
-                sharedKeywords={icebreakers ?? []}
-                onPick={(line) => setDraft(line)}
-              />
-            ) : settledCount === 0 && messages.length === 0 ? (
-              <div
-                className={css({
-                  height: "100%",
-                  display: "grid",
-                  placeItems: "center",
-                  paddingX: "8",
-                })}
-              >
+          {loadState === "error" && (
+            <div
+              className={css({
+                height: "100%",
+                display: "grid",
+                placeItems: "center",
+                paddingX: "8",
+              })}
+            >
+              <div className={css({ textAlign: "center" })}>
                 <p
                   className={css({
-                    color: "ink.500",
+                    color: "ink.900",
                     fontSize: "sm",
                     fontWeight: "bold",
-                    textAlign: "center",
                     lineHeight: "1.7",
                   })}
                 >
-                  아직 메시지가 없어요.{"\n"}먼저 인사를 건네보세요.
+                  {errorMessage}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => router.replace("/conversations")}
+                  className={css({
+                    marginTop: "3",
+                    minHeight: "44px",
+                    borderRadius: "capsule",
+                    paddingX: "5",
+                    color: "primary.700",
+                    fontSize: "sm",
+                    fontWeight: "black",
+                    background: "primary.50",
+                    border: "1px solid",
+                    borderColor: "primary.100",
+                    cursor: "pointer",
+                  })}
+                >
+                  목록으로
+                </button>
               </div>
-            ) : (
-              me && (
-                <MessageList
-                  messages={messages}
-                  myId={me.id}
-                  onRetry={onRetry}
-                  onDelete={onDelete}
+            </div>
+          )}
+
+          {loadState === "ready" && (
+            <>
+              {/* top sentinel for infinite up-scroll */}
+              {hasMore && (
+                <div
+                  ref={topSentinelRef}
+                  className={css({
+                    display: "grid",
+                    placeItems: "center",
+                    paddingY: "3",
+                  })}
+                >
+                  <span
+                    className={css({
+                      color: "ink.500",
+                      fontSize: "12px",
+                      fontWeight: "bold",
+                    })}
+                  >
+                    {loadingOlder ? "불러오는 중..." : "이전 대화 보기"}
+                  </span>
+                </div>
+              )}
+
+              {showIcebreakers && partner ? (
+                <Icebreakers
+                  partnerName={partner.name}
+                  sharedKeywords={icebreakers ?? []}
+                  onPick={(line) => setDraft(line)}
                 />
-              )
+              ) : settledCount === 0 && messages.length === 0 ? (
+                <div
+                  className={css({
+                    height: "100%",
+                    display: "grid",
+                    placeItems: "center",
+                    paddingX: "8",
+                  })}
+                >
+                  <p
+                    className={css({
+                      color: "ink.500",
+                      fontSize: "sm",
+                      fontWeight: "bold",
+                      textAlign: "center",
+                      lineHeight: "1.7",
+                    })}
+                  >
+                    아직 메시지가 없어요.{"\n"}먼저 인사를 건네보세요.
+                  </p>
+                </div>
+              ) : (
+                me && (
+                  <MessageList
+                    messages={messages}
+                    myId={me.id}
+                    onRetry={onRetry}
+                    onDelete={onDelete}
+                  />
+                )
+              )}
+            </>
+          )}
+        </div>
+
+        {/* ---------------- jump-to-bottom pill ---------------- */}
+        <div
+          className={css({
+            position: "relative",
+            maxWidth: "480px",
+            width: "100%",
+            marginX: "auto",
+          })}
+        >
+          <AnimatePresence>
+            {showJumpPill && (
+              <motion.button
+                type="button"
+                onClick={() => scrollToBottom("smooth")}
+                style={{ x: "-50%" }}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.18 }}
+                className={css({
+                  position: "absolute",
+                  bottom: "2",
+                  left: "50%",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "1.5",
+                  minHeight: "44px",
+                  borderRadius: "capsule",
+                  paddingX: "4",
+                  color: "white",
+                  fontSize: "13px",
+                  fontWeight: "black",
+                  background: "primary.600",
+                  boxShadow: "0 8px 20px rgba(255,79,63,.2)",
+                  border: "1px solid rgba(190,48,36,.18)",
+                  cursor: "pointer",
+                  zIndex: 5,
+                })}
+              >
+                새 메시지
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </motion.button>
             )}
-          </>
+          </AnimatePresence>
+        </div>
+
+        {/* ---------------- composer ---------------- */}
+        {loadState === "ready" && (
+          <Composer
+            value={draft}
+            onChange={(v) => {
+              setDraft(v);
+              if (sendError) setSendError(null);
+            }}
+            onSend={onSend}
+            notice={sendError}
+          />
         )}
       </div>
-
-      {/* ---------------- jump-to-bottom pill ---------------- */}
-      <div
-        className={css({
-          position: "relative",
-          maxWidth: "480px",
-          width: "100%",
-          marginX: "auto",
-        })}
-      >
-        <AnimatePresence>
-          {showJumpPill && (
-            <motion.button
-              type="button"
-              onClick={() => scrollToBottom("smooth")}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.18 }}
-              className={css({
-                position: "absolute",
-                bottom: "2",
-                left: "50%",
-                transform: "translateX(-50%)",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "1.5",
-                minHeight: "44px",
-                borderRadius: "capsule",
-                paddingX: "4",
-                color: "white",
-                fontSize: "13px",
-                fontWeight: "black",
-                background: "primary.500",
-                boxShadow: "0 8px 20px rgba(255,79,63,.2)",
-                border: "1px solid rgba(190,48,36,.18)",
-                cursor: "pointer",
-                zIndex: 5,
-              })}
-            >
-              새 메시지
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </motion.button>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* ---------------- composer ---------------- */}
-      {loadState === "ready" && (
-        <Composer
-          value={draft}
-          onChange={(v) => {
-            setDraft(v);
-            if (sendError) setSendError(null);
-          }}
-          onSend={onSend}
-          notice={sendError}
-        />
-      )}
-
       {/* ---------------- safety sheet ---------------- */}
       {partner && session && (
         <SafetySheet

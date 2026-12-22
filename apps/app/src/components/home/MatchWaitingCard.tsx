@@ -53,10 +53,9 @@ function CountUnit({ value, label }: { value: number; label: string }) {
     <div
       className={css({
         flex: "1",
-        borderRadius: "13px",
+        borderRadius: "control",
         paddingY: "3",
-        background: "#fff3bd",
-        border: "1px solid rgba(218,167,22,.22)",
+        background: "ink.50",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -65,7 +64,7 @@ function CountUnit({ value, label }: { value: number; label: string }) {
     >
       <span
         className={css({
-          color: "ink.950",
+          color: "primary.700",
           fontSize: "2xl",
           fontWeight: "black",
           lineHeight: "1",
@@ -86,13 +85,6 @@ function CountUnit({ value, label }: { value: number; label: string }) {
   );
 }
 
-/**
- * Shown when there is no match for this KST week (current=null). Two moods:
- * - default (pre-reveal): "곧 한 사람을 소개해드릴게요" + countdown to Monday 19:00 KST.
- * - noMatchThisWeek (the round ran but didn't pair you): acknowledge it warmly,
- *   then still count down to the next reveal.
- * Reduced-motion safe — no animation, just a ticking value.
- */
 export function MatchWaitingCard({
   noMatchThisWeek = false,
 }: {
@@ -110,126 +102,81 @@ export function MatchWaitingCard({
 
   return (
     <section
-      aria-label={
-        noMatchThisWeek ? "이번 주 매칭 결과" : "이번 주 인연을 찾는 중"
-      }
       className={css({
-        position: "relative",
-        overflow: "hidden",
-        borderRadius: "liquid",
         padding: "5",
-        background: "var(--content-surface)",
-        border: "1px solid",
-        borderColor: "surface.hairline",
-        boxShadow: "var(--content-shadow)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "4",
+        borderRadius: "vessel",
+        background: "surface.card",
+        boxShadow: "cardSoft",
+        textAlign: "center",
       })}
     >
-      <div
+      <svg
         aria-hidden
+        width="52"
+        height="52"
+        viewBox="0 0 48 48"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={css({ color: "primary.600", marginX: "auto" })}
+      >
+        <rect x="6" y="9" width="36" height="33" rx="8" />
+        <path d="M15 5v8m18-8v8M6 19h36" />
+        <path
+          d="M24 36c-3-2-7-5-7-8a3.8 3.8 0 0 1 7-2 3.8 3.8 0 0 1 7 2c0 3-4 6-7 8Z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </svg>
+      <h2
         className={css({
-          position: "absolute",
-          top: 0,
-          right: 0,
-          left: 0,
-          height: "5px",
-          background: noMatchThisWeek ? "#86a9ff" : "primary.500",
-          pointerEvents: "none",
-        })}
-      />
-      <div
-        className={css({
-          position: "relative",
-          zIndex: 1,
-          display: "flex",
-          flexDirection: "column",
-          gap: "4",
+          marginTop: "3",
+          fontSize: "20px",
+          fontWeight: "bold",
         })}
       >
-        <span
+        {noMatchThisWeek
+          ? "이번 주는 인연을 찾지 못했어요"
+          : "잘 맞는 한 사람을 찾고 있어요"}
+      </h2>
+      <p
+        className={css({
+          marginTop: "1.5",
+          color: "ink.500",
+          fontSize: "14px",
+          lineHeight: "1.6",
+        })}
+      >
+        {noMatchThisWeek
+          ? "다음 주에도 자동으로 참여해요. 그동안 내 키워드를 다시 살펴보세요."
+          : "매주 월요일 저녁 7시에 매칭 결과를 확인할 수 있어요."}
+      </p>
+      <div
+        className={css({
+          borderTop: "1px solid",
+          borderColor: "surface.hairline",
+          paddingTop: "4",
+          marginTop: "5",
+        })}
+      >
+        <p
           className={css({
-            display: "inline-flex",
-            alignItems: "center",
-            width: "fit-content",
-            minHeight: "28px",
-            borderRadius: "capsule",
-            paddingX: "3",
-            background: noMatchThisWeek ? "#86a9ff" : "primary.500",
-            color: "ink.950",
-            border: "1px solid rgba(17,17,15,.08)",
-            fontSize: "xs",
-            fontWeight: "black",
+            color: "ink.700",
+            fontSize: "14px",
+            fontWeight: "semibold",
           })}
         >
-          {noMatchThisWeek ? "이번 주 매칭 결과" : "이번 주 인연을 찾는 중"}
-        </span>
+          다음 매칭까지
+        </p>
         <div
-          className={css({
-            display: "flex",
-            flexDirection: "column",
-            gap: "1",
-          })}
+          className={css({ display: "flex", gap: "2", marginTop: "3" })}
+          role="timer"
         >
-          <h2
-            className={css({
-              color: "ink.950",
-              fontSize: "22px",
-              fontWeight: "black",
-              lineHeight: "1.3",
-            })}
-          >
-            {noMatchThisWeek
-              ? "이번 주는 인연을 찾지 못했어요"
-              : "곧 한 사람을 소개해드릴게요"}
-          </h2>
-          <p
-            className={css({
-              color: "ink.500",
-              fontSize: "sm",
-              lineHeight: "1.7",
-            })}
-          >
-            {noMatchThisWeek
-              ? "아쉽지만 이번 주엔 맞는 분을 찾지 못했어요. 키워드를 다듬으면 다음 주 인연을 만날 확률이 높아져요."
-              : "매주 월요일 저녁 7시, 키워드가 맞는 단 한 사람을 골라 보내드려요."}
-          </p>
-        </div>
-
-        <div
-          className={css({
-            display: "flex",
-            flexDirection: "column",
-            gap: "2",
-          })}
-          aria-live="polite"
-        >
-          <p
-            className={css({
-              color: "ink.700",
-              fontSize: "xs",
-              fontWeight: "bold",
-            })}
-          >
-            다음 소개까지
-          </p>
-          <div className={css({ display: "flex", gap: "2" })}>
-            {remaining ? (
-              <>
-                <CountUnit value={remaining.days} label="일" />
-                <CountUnit value={remaining.hours} label="시간" />
-                <CountUnit value={remaining.minutes} label="분" />
-              </>
-            ) : (
-              // SSR / first paint placeholder — same shape, no flash of wrong time
-              <>
-                <CountUnit value={0} label="일" />
-                <CountUnit value={0} label="시간" />
-                <CountUnit value={0} label="분" />
-              </>
-            )}
-          </div>
+          <CountUnit value={remaining?.days ?? 0} label="일" />
+          <CountUnit value={remaining?.hours ?? 0} label="시간" />
+          <CountUnit value={remaining?.minutes ?? 0} label="분" />
         </div>
       </div>
     </section>

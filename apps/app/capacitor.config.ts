@@ -6,7 +6,10 @@ const config: CapacitorConfig = {
   appName: "HGT",
   // The static SPA produced by `pnpm --filter app build:app` (output: export).
   webDir: "out",
+  backgroundColor: "#fff8f5",
   plugins: {
+    SystemBars: { style: "LIGHT" },
+    StatusBar: { style: "LIGHT" },
     Keyboard: {
       // `Native` lets the OS slide the whole WebView up so the focused chat
       // composer stays visible without us reflowing the layout (which would

@@ -53,6 +53,8 @@ export const users = pgTable(
     gender: boolean("gender").notNull(), // true = 남 (verified from portal)
     army: boolean("army"), // true = 군필, null = 미입력 (not provided by the portal)
     age: integer("age").notNull(),
+    // Null on pre-verification rows. The portal birth date is never stored.
+    ageVerifiedAt: timestamp("age_verified_at", { withTimezone: true }),
     academicStatus: text("academic_status"), // 재학 / 휴학 / 졸업 ... (학적 gating)
 
     // Optional profile
@@ -92,7 +94,8 @@ export const users = pgTable(
 );
 
 /* --------------------------- banned students -------------------------- */
-// Ban list keyed by 학번 — survives account deletion, blocks re-signup.
+// Ban list keyed by 학번 — survives account deletion, blocks re-signup. Kept
+// until an operator lifts the restriction (DELETE /admin/bans/:studentId).
 export const bannedStudents = pgTable("banned_students", {
   studentId: text("student_id").primaryKey(),
   reason: text("reason").notNull(),
@@ -312,5 +315,7 @@ export const reports = pgTable("reports", {
   reportedStudentId: text("reported_student_id"),
   reportedName: text("reported_name"),
   reason: text("reason").notNull(),
+  // Set by an operator. The report is deleted one year later (lib/retention.ts).
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

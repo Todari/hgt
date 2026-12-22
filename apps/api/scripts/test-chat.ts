@@ -12,7 +12,12 @@ import { db } from "../src/db/client";
 import { users, keywords, matchRounds } from "../src/db/schema";
 import { runWeeklyMatch } from "../src/matching/engine";
 
-const BASE = "http://localhost:8080";
+const BASE = process.env.HGT_QA_BASE ?? "http://localhost:8080";
+for (const url of [BASE, process.env.DATABASE_URL!]) {
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)) {
+    throw new Error("Run chat checks only against a disposable local API and database.");
+  }
+}
 const PREFIX = "TESTCHAT_";
 // Isolated PAST Monday — keeps the live (current-week) round, e.g. the QA seed
 // pair, untouched. /me/match must surface it as `previous`, not `current`.
@@ -52,9 +57,9 @@ async function main() {
     return k.id;
   };
 
-  const m = (await db.insert(users).values({ studentId: `${PREFIX}M`, name: "남학생", gender: true, age: 25, major: "전자공학과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_M }).returning())[0]!;
-  const f = (await db.insert(users).values({ studentId: `${PREFIX}F`, name: "여학생", gender: false, age: 24, major: "미디어학부", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_F }).returning())[0]!;
-  await db.insert(users).values({ studentId: `${PREFIX}X`, name: "제3자", gender: true, age: 26, major: "기타학과", explore: false, canCc: true, academicStatus: "재학", session: SESS_X });
+  const m = (await db.insert(users).values({ studentId: `${PREFIX}M`, name: "남학생", gender: true, age: 25, ageVerifiedAt: new Date(), major: "전자공학과", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_M }).returning())[0]!;
+  const f = (await db.insert(users).values({ studentId: `${PREFIX}F`, name: "여학생", gender: false, age: 24, ageVerifiedAt: new Date(), major: "미디어학부", explore: true, canCc: true, academicStatus: "재학", termsAgreedAt: new Date(), session: SESS_F }).returning())[0]!;
+  await db.insert(users).values({ studentId: `${PREFIX}X`, name: "제3자", gender: true, age: 26, ageVerifiedAt: new Date(), major: "기타학과", explore: false, canCc: true, academicStatus: "재학", session: SESS_X });
 
   // 영화감상 is shared self↔self → must come back in sharedKeywords.
   await fetch(`${BASE}/me/profile`, { method: "PUT", headers: authed(SESS_M), body: JSON.stringify({ selfKeywordIds: [kid("게임"), kid("영화감상")], idealKeywordIds: [kid("영화감상")] }) });

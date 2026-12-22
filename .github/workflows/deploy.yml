@@ -1,6 +1,6 @@
 name: Deploy (EC2)
 
-# Continuous deploy of apps/api to the EC2 box: lint/type-gate, then hand the
+# Continuous deploy of apps/api to the EC2 box: lint/type/integration gate, then hand the
 # commit sha to deploy/remote-deploy.sh on the server (sync from origin/dev →
 # pnpm install → db:migrate → restart → health check). See DEPLOY.md §1b.
 #
@@ -23,6 +23,18 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Disposable database for the API integration checks.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hgt
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: hgt_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hgt -d hgt_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,6 +45,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm check-types
+      - run: pnpm --filter api test:integration
+        env:
+          DATABASE_URL: postgres://hgt:ci@127.0.0.1:5433/hgt_test
 
   deploy:
     needs: verify

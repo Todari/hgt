@@ -9,8 +9,6 @@ import {
 } from "@/components/chat/lib";
 import { formatMessageDay } from "@/lib/format";
 
-const MESSAGE_RED = "#d93629";
-
 function DaySeparator({ date }: { date: string }) {
   return (
     <div
@@ -21,7 +19,7 @@ function DaySeparator({ date }: { date: string }) {
           borderRadius: "capsule",
           paddingX: "3",
           paddingY: "1",
-          color: "ink.500",
+          color: "ink.600",
           fontSize: "11px",
           fontWeight: "bold",
           background: "rgba(10,17,24,.06)",
@@ -56,8 +54,8 @@ function MessageBubble({
   // Corner radii: only the run-start corner on the sender's side is rounded
   // hard; mid-run bubbles keep a tight matching corner (KakaoTalk style).
   const radius = mine
-    ? `20px ${runStart ? "20px" : "8px"} ${runEnd ? "8px" : "8px"} 20px`
-    : `${runStart ? "20px" : "8px"} 20px 20px ${runEnd ? "8px" : "8px"}`;
+    ? `20px ${runStart ? "20px" : "8px"} 8px 20px`
+    : `${runStart ? "20px" : "8px"} 20px 20px 8px`;
 
   const meta = (
     <div
@@ -74,8 +72,8 @@ function MessageBubble({
       {mine && showRead && !failed && !sending && (
         <span
           className={css({
-            color: "primary.600",
-            fontSize: "10px",
+            color: "primary.700",
+            fontSize: "11px",
             fontWeight: "black",
             lineHeight: "1",
             whiteSpace: "nowrap",
@@ -86,8 +84,8 @@ function MessageBubble({
       )}
       <span
         className={css({
-          color: "ink.300",
-          fontSize: "10px",
+          color: "ink.600",
+          fontSize: "11px",
           fontWeight: "bold",
           lineHeight: "1",
           whiteSpace: "nowrap",
@@ -124,7 +122,7 @@ function MessageBubble({
             paddingX: "3.5",
             paddingY: "2.5",
             color: mine ? "white" : "ink.900",
-            background: mine ? MESSAGE_RED : "surface.card",
+            background: mine ? "primary.600" : "surface.card",
             border: mine ? "none" : "1px solid",
             borderColor: mine ? undefined : "surface.hairline",
             boxShadow: "none",
@@ -189,7 +187,7 @@ function MessageBubble({
               minHeight: "44px",
               borderRadius: "capsule",
               paddingX: "2.5",
-              color: "ink.500",
+              color: "ink.600",
               fontSize: "11px",
               fontWeight: "bold",
               background: "ink.50",

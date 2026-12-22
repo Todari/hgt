@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { api } from "./api";
+import { getSession, PUSH_TOKEN_KEY } from "./session";
 
 /**
  * Push lifecycle, split in two:
@@ -17,7 +18,6 @@ import { api } from "./api";
  * and `FIREBASE_SERVICE_ACCOUNT` set on the backend.
  */
 
-const PUSH_TOKEN_KEY = "hgt_push_token";
 const REGISTER_TIMEOUT_MS = 15_000;
 
 /** True when running inside Capacitor with the push plugin compiled in. */
@@ -101,9 +101,11 @@ async function doEnablePush(session: string): Promise<boolean> {
       // Listeners BEFORE register() — otherwise a fast token fires into the void.
       handles.push(
         await PushNotifications.addListener("registration", (token) => {
+          if (settled || getSession() !== session) return settle(false);
           void (async () => {
             try {
               await api.registerDevice(session, { platform, token: token.value });
+              if (getSession() !== session) return settle(false);
               storePushToken(token.value);
               settle(true);
             } catch {
@@ -113,8 +115,7 @@ async function doEnablePush(session: string): Promise<boolean> {
         }),
       );
       handles.push(
-        await PushNotifications.addListener("registrationError", (err) => {
-          console.error("[push] registration error", err);
+        await PushNotifications.addListener("registrationError", () => {
           settle(false);
         }),
       );
@@ -123,13 +124,12 @@ async function doEnablePush(session: string): Promise<boolean> {
   });
 }
 
-/**
- * Logout support: forget the stored device token (and unregister natively,
- * best-effort) and hand it back so the caller can pass it to `api.logout`
- * — the backend then stops pushing to this device.
- */
-export async function disablePush(): Promise<string | null> {
+// Logout and deletion already remove the server record. Settings must do it
+// first and retain the local token on failure so the user can retry.
+export async function disablePush(session?: string): Promise<void> {
+  if (session && enabling) await enabling.catch(() => false);
   const token = getStoredPushToken();
+  if (session && token) await api.unregisterDevice(session, { token });
   if (typeof window !== "undefined") {
     window.localStorage.removeItem(PUSH_TOKEN_KEY);
   }
@@ -140,5 +140,4 @@ export async function disablePush(): Promise<string | null> {
       /* best-effort — the server-side token removal is what matters */
     }
   }
-  return token;
 }

@@ -25,8 +25,8 @@ function CheckBox({ checked }: { checked: boolean }) {
         height: "24px",
         borderRadius: "8px",
         border: "1px solid",
-        borderColor: checked ? "rgba(218,167,22,.32)" : "surface.hairline",
-        background: checked ? "#fff3bd" : "surface.card",
+        borderColor: checked ? "primary.600" : "ink.300",
+        background: checked ? "primary.600" : "surface.card",
         transition: "background 140ms ease, border-color 140ms ease",
       })}
     >
@@ -36,7 +36,7 @@ function CheckBox({ checked }: { checked: boolean }) {
           height="14"
           viewBox="0 0 24 24"
           fill="none"
-          stroke="#11110f"
+          stroke="white"
           strokeWidth="3"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -129,6 +129,7 @@ function ConsentRow({
           <button
             type="button"
             onClick={onView}
+            aria-label={`${title} 보기`}
             className={css({
               flexShrink: 0,
               minWidth: "44px",
@@ -203,6 +204,8 @@ export function StepTerms({
       {!alreadyAgreed && (
         <button
           type="button"
+          role="checkbox"
+          aria-checked={bothRequired}
           onClick={() => {
             const next = !bothRequired;
             onTerms(next);
@@ -213,9 +216,9 @@ export function StepTerms({
             alignItems: "center",
             gap: "3",
             padding: "3.5",
-            borderRadius: "18px",
+            borderRadius: "vessel",
             background: bothRequired
-              ? "rgba(255,79,63,.12)"
+              ? "primary.50"
               : "var(--content-surface)",
             border: "1px solid",
             borderColor: bothRequired ? "primary.300" : "var(--content-border)",
@@ -271,7 +274,7 @@ export function StepTerms({
           onToggle={() => onSensitive(!sensitiveAccepted)}
           title="민감정보(종교) 처리 동의"
           required={false}
-          description="개인정보보호법 제23조에 따른 별도 동의입니다. 동의하지 않으셔도 가입할 수 있고, 종교 항목만 입력하지 않게 됩니다. 언제든 설정에서 바꿀 수 있어요."
+          description="선택한 종교는 프로필에 저장돼 매칭 상대에게 보여요. 동의하지 않아도 가입할 수 있어요. 프로필 수정에서 동의를 해제하고 저장하면 종교 정보가 삭제돼요."
         />
       </StepCard>
 
@@ -283,8 +286,8 @@ export function StepTerms({
           lineHeight: "1.55",
         })}
       >
-        약관 버전 {TERMS_VERSION}
-        {alreadyAgreed ? " · 이미 동의가 완료된 계정이에요." : ""}
+        문서 수정일 {TERMS_VERSION}
+        {alreadyAgreed ? " · 가입 시 필수 항목에 동의했어요." : ""}
       </p>
     </div>
   );
