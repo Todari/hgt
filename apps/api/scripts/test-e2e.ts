@@ -58,7 +58,7 @@ async function main() {
     const login = await fetch(`${BASE}/auth/hongik`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: portalId, pw: portalPw }),
+      body: JSON.stringify({ id: portalId, pw: portalPw, agreedToPrivacy: true }),
     }).then(j);
     check("1. 로그인 (POST /auth/hongik) → 세션 발급", login.status === 200 && Boolean(login.body?.data?.session));
   } else {

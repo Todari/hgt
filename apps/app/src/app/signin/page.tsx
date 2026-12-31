@@ -10,6 +10,7 @@ import { GlassButton, GlassPanel, GlassTextField } from "@/components/ui/glass";
 import { api, ApiError } from "@/lib/api";
 import { getPostAuthRoute } from "@/lib/release";
 import { getSession, setSession } from "@/lib/session";
+import { ConsentRow } from "@/components/onboarding/StepTerms";
 import { AccountSection } from "@/components/settings/AccountSection";
 
 const policyLink = css({
@@ -26,6 +27,7 @@ export default function SignInPage() {
   const router = useRouter();
   const [id, setId] = useState("");
   const [pw, setPw] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [previousSession, setPreviousSession] = useState<string | null>(null);
@@ -38,9 +40,17 @@ export default function SignInPage() {
     event.preventDefault();
     setError(null);
 
-    const parsed = hongikLoginSchema.safeParse({ id, pw });
+    const parsed = hongikLoginSchema.safeParse({
+      id,
+      pw,
+      agreedToPrivacy: agreed,
+    });
     if (!parsed.success) {
-      setError("학번과 비밀번호를 입력해주세요.");
+      setError(
+        id && pw
+          ? "개인정보 수집·이용에 동의해주세요."
+          : "학번과 비밀번호를 입력해주세요.",
+      );
       return;
     }
 
@@ -165,10 +175,24 @@ export default function SignInPage() {
               lineHeight: "1.6",
             })}
           >
+            <dl
+              className={css({
+                "& dt": { fontWeight: "semibold", color: "ink.700" },
+                "& dd": { marginBottom: "2" },
+              })}
+            >
+              <dt>이용 목적</dt>
+              <dd>홍익대 구성원과 나이 확인, 사전 등록, 계정 관리</dd>
+              <dt>수집 항목</dt>
+              <dd>
+                학번, 이름, 학과, 학적 상태, 성별, 만 나이, 연령 확인 시각. 포털
+                비밀번호와 생년월일은 인증에만 쓰고 저장하지 않아요.
+              </dd>
+              <dt>보유 기간</dt>
+              <dd>탈퇴할 때까지. 백업에는 탈퇴 후 최대 30일 동안 남아요.</dd>
+            </dl>
             <p>
-              웹 사전 등록과 앱 가입 시 학번, 이름, 학과, 학적 상태, 성별, 만
-              나이와 연령 확인 시각을 저장해요. 포털 비밀번호와 생년월일은
-              인증에만 쓰고 저장하지 않아요.
+              동의하지 않을 수 있어요. 이 경우 사전 등록과 가입은 할 수 없어요.
             </p>
             <div className={css({ display: "flex", gap: "4" })}>
               <Link href="/privacy" className={policyLink}>
@@ -179,7 +203,17 @@ export default function SignInPage() {
               </Link>
             </div>
           </div>
-          <GlassButton type="submit" disabled={loading}>
+          {/* Cancel the row's own padding to align it with the form. */}
+          <div className={css({ margin: "-3.5" })}>
+            <ConsentRow
+              checked={agreed}
+              onToggle={() => setAgreed(!agreed)}
+              title="개인정보 수집·이용 동의"
+              required
+              disabled={loading}
+            />
+          </div>
+          <GlassButton type="submit" disabled={loading || !agreed}>
             {loading ? "인증하고 있어요" : "포털 인증하기"}
           </GlassButton>
         </form>

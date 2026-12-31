@@ -75,6 +75,9 @@ export const users = pgTable(
     // Result of matching
     partnerId: uuid("partner_id").references((): AnyPgColumn => users.id),
 
+    // Consent — 포털 인증 전 개인정보 수집·이용에 처음 동의한 시각.
+    // Null on accounts created before sign-in asked for it.
+    privacyAgreedAt: timestamp("privacy_agreed_at", { withTimezone: true }),
     // Consent — 이용약관 / 개인정보처리방침 동의 시각 (null = 미동의)
     termsAgreedAt: timestamp("terms_agreed_at", { withTimezone: true }),
     // 민감정보(종교) 수집·이용 별도 동의 시각 — 개인정보보호법 제23조 (null = 미동의).
